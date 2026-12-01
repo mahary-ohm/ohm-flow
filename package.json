@@ -6,6 +6,8 @@
   "scripts": {
     "dev": "pnpm --parallel --filter @ohmflow/api --filter @ohmflow/web dev",
     "build": "pnpm -r build",
+    "start": "pnpm --parallel --filter @ohmflow/api --filter @ohmflow/web start",
+    "db:deploy": "pnpm --filter @ohmflow/api exec prisma migrate deploy",
     "test": "pnpm --filter @ohmflow/api test",
     "db:generate": "pnpm --filter @ohmflow/api db:generate",
     "db:migrate": "pnpm --filter @ohmflow/api db:migrate",
