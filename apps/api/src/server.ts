@@ -43,6 +43,8 @@ export async function buildServer() {
   if (!sessionSecret || sessionSecret.length < 32) throw new Error("SESSION_SECRET doit contenir au moins 32 caracteres.");
   const webOrigins = (process.env.WEB_ORIGIN ?? "http://localhost:3000").split(",").map((origin) => origin.trim());
 
+  app.log.info({ webOrigins, cookieSecure: process.env.COOKIE_SECURE ?? "(défaut)", nodeEnv: process.env.NODE_ENV }, "Configuration CORS / cookie");
+
   await app.register(helmet);
   await app.register(cors, {
     origin: (origin, callback) => {
@@ -62,7 +64,8 @@ export async function buildServer() {
     cookieName: "ohmflow.sid",
     cookie: {
       httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
+      // COOKIE_SECURE=false permet un déploiement en HTTP simple (sinon le navigateur refuse le cookie).
+      secure: process.env.COOKIE_SECURE ? process.env.COOKIE_SECURE === "true" : process.env.NODE_ENV === "production",
       sameSite: "lax",
       path: "/",
       maxAge: sessionLifetimeMs,
