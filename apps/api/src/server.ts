@@ -33,10 +33,19 @@ const prismaErrorStatus: Record<string, { status: number; message: string }> = {
   P2025: { status: 404, message: "Ressource introuvable" },
 };
 
+/**
+ * TRUST_PROXY : "true" (tous les proxys), ou une liste d'adresses / préréglages proxy-addr
+ * ("loopback" pour le relais Next.js sur la même machine). Absent : aucun proxy de confiance.
+ */
+function trustProxySetting(value: string | undefined): boolean | string {
+  if (!value || value === "false") return false;
+  return value === "true" ? true : value;
+}
+
 export async function buildServer() {
   // N'activer qu'en présence d'un reverse proxy de confiance : sinon X-Forwarded-For
   // est falsifiable et contourne la limitation de débit de la connexion.
-  const app = Fastify({ logger: true, trustProxy: process.env.TRUST_PROXY === "true" });
+  const app = Fastify({ logger: true, trustProxy: trustProxySetting(process.env.TRUST_PROXY) });
   // Hash factice pour que la vérification prenne le même temps quand l'e-mail n'existe pas.
   const dummyPasswordHash = await argon2.hash("ohmflow-dummy-password", { type: argon2.argon2id });
   const sessionSecret = process.env.SESSION_SECRET;

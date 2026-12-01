@@ -1,10 +1,9 @@
 /**
- * URL de l'API. Sans NEXT_PUBLIC_API_URL, on vise le même nom d'hôte que la page
- * (localhost, 127.0.0.1, IP du réseau…) : l'API reste « same-site » et le cookie de session est envoyé.
+ * URL de l'API. Par défaut vide : les appels partent vers /api/v1 sur l'hôte de la page,
+ * et Next.js les relaie vers l'API (voir rewrites dans next.config.ts).
+ * NEXT_PUBLIC_API_URL permet encore de viser directement une API externe (CORS requis).
  */
-const API =
-  process.env.NEXT_PUBLIC_API_URL ??
-  (typeof window !== "undefined" ? `${window.location.protocol}//${window.location.hostname}:4000` : "http://localhost:4000");
+const API = process.env.NEXT_PUBLIC_API_URL ?? "";
 
 export type ApiClient = <T>(path: string, init?: RequestInit) => Promise<T>;
 
