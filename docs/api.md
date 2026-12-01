@@ -395,6 +395,8 @@ Prend en charge un ticket de façon atomique : `assigneeId` devient l'agent cour
 { "status": "RESOLVED", "comment": "Index corrigé par le GRD", "version": 3 }
 ```
 
+**Clôture (`CLOSED`)** : la personne qui clôture doit d'abord avoir publié un commentaire sur le ticket (`POST /tickets/:id/comments`) **après le dernier changement de statut**, c'est-à-dire depuis la résolution. Sinon l'API répond `409` `Ajoutez un commentaire avant de clôturer le ticket`. Le champ `comment` du corps ne compte pas : il est seulement enregistré dans l'historique.
+
 **Effets sur `resolvedAt`**
 - Passage à `RESOLVED` : `resolvedAt` reçoit la date du jour.
 - Passage à `CLOSED` : `resolvedAt` est conservé.
@@ -405,7 +407,7 @@ Prend en charge un ticket de façon atomique : `assigneeId` devient l'agent cour
 **Erreurs**
 - `403` : agent qui n'est pas affecté au ticket.
 - `404` : ticket introuvable ou hors périmètre.
-- `409` : transition interdite (`Transition X vers Y interdite`), version obsolète ou modification simultanée.
+- `409` : transition interdite (`Transition X vers Y interdite`), clôture sans commentaire préalable, version obsolète ou modification simultanée.
 
 ---
 

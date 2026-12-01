@@ -270,6 +270,12 @@ export async function buildServer() {
       if (ticket.version !== input.version) return { error: "Le ticket a ete modifie. Rechargez la page.", status: 409 } as const;
       if (user.role === "AGENT" && ticket.assigneeId !== user.id) return { error: "Seul l'agent responsable peut modifier le statut", status: 403 } as const;
       if (!statusTransitions[ticket.status].includes(input.status)) return { error: `Transition ${ticket.status} vers ${input.status} interdite`, status: 409 } as const;
+      if (input.status === "CLOSED") {
+        // Celui qui clôture doit avoir commenté le ticket depuis le dernier changement de statut (la résolution).
+        const lastStatusChange = await tx.ticketStatusHistory.findFirst({ where: { ticketId: id }, orderBy: { createdAt: "desc" }, select: { createdAt: true } });
+        const closingComment = await tx.ticketComment.findFirst({ where: { ticketId: id, authorId: user.id, ...(lastStatusChange ? { createdAt: { gt: lastStatusChange.createdAt } } : {}) }, select: { id: true } });
+        if (!closingComment) return { error: "Ajoutez un commentaire avant de clôturer le ticket", status: 409 } as const;
+      }
       const changed = await tx.ticket.updateMany({ where: { id, version: input.version }, data: { status: input.status, resolvedAt: input.status === "RESOLVED" ? new Date() : input.status === "CLOSED" ? ticket.resolvedAt : null, version: { increment: 1 } } });
       if (!changed.count) return { error: "Le ticket a ete modifie simultanement", status: 409 } as const;
       await tx.ticketStatusHistory.create({ data: { ticketId: id, actorId: user.id, from: ticket.status, to: input.status, comment: input.comment } });

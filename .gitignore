@@ -6,5 +6,6 @@ coverage/
 .env
 .env.*
 !.env.example
+!apps/web/.env.production
 apps/api/src/generated/prisma
 *.tsbuildinfo
