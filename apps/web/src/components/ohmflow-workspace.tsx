@@ -393,17 +393,14 @@ export function WorkspaceViews(props: WorkspaceViewsProps) {
                       )}
                     </div>
                     <div className="field">
-                      <label htmlFor="ticket-grd">GRD</label>
+                      <label htmlFor="ticket-grd">GRD (facultatif)</label>
                       <select
                         id="ticket-grd"
                         className="control"
-                        required
                         defaultValue=""
                         {...ticketForm.register("grdId")}
                       >
-                        <option value="" disabled>
-                          Choisir un GRD
-                        </option>
+                        <option value="">Aucun GRD</option>
                         {ticketGrds.map((grd) => (
                           <option key={grd.id} value={grd.id}>
                             {grd.name}
@@ -413,11 +410,6 @@ export function WorkspaceViews(props: WorkspaceViewsProps) {
                       {ticketForm.formState.errors.grdId && (
                         <span className="field-error">
                           {ticketForm.formState.errors.grdId.message}
-                        </span>
-                      )}
-                      {!ticketGrds.length && (
-                        <span className="activity-meta">
-                          Aucun GRD actif. Contactez un administrateur.
                         </span>
                       )}
                     </div>
@@ -448,6 +440,36 @@ export function WorkspaceViews(props: WorkspaceViewsProps) {
                       {ticketForm.formState.errors.haulogyTicketNumber && (
                         <span className="field-error">
                           {ticketForm.formState.errors.haulogyTicketNumber.message}
+                        </span>
+                      )}
+                    </div>
+                    <div className="field">
+                      <label htmlFor="ticket-contract-ref">Référence contrat CT (facultatif)</label>
+                      <input
+                        id="ticket-contract-ref"
+                        className="control"
+                        maxLength={50}
+                        placeholder="Ex. CT-…"
+                        {...ticketForm.register("contractReference")}
+                      />
+                      {ticketForm.formState.errors.contractReference && (
+                        <span className="field-error">
+                          {ticketForm.formState.errors.contractReference.message}
+                        </span>
+                      )}
+                    </div>
+                    <div className="field">
+                      <label htmlFor="ticket-customer-ref">Référence client CM (facultatif)</label>
+                      <input
+                        id="ticket-customer-ref"
+                        className="control"
+                        maxLength={50}
+                        placeholder="Ex. CM-…"
+                        {...ticketForm.register("customerReference")}
+                      />
+                      {ticketForm.formState.errors.customerReference && (
+                        <span className="field-error">
+                          {ticketForm.formState.errors.customerReference.message}
                         </span>
                       )}
                     </div>

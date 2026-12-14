@@ -30,6 +30,8 @@ export function buildTicketListWhere(
         { title: { contains: query.q, mode: "insensitive" } },
         { pdlPce: { contains: query.q, mode: "insensitive" } },
         { haulogyTicketNumber: { contains: query.q, mode: "insensitive" } },
+        { contractReference: { contains: query.q, mode: "insensitive" } },
+        { customerReference: { contains: query.q, mode: "insensitive" } },
       ],
     });
   }

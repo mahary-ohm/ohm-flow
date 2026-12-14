@@ -285,11 +285,10 @@ export function TicketDetailView(props: TicketDetailViewProps) {
                             </select>
                           </div>
                           <div className="field">
-                            <label htmlFor="edit-ticket-grd">GRD</label>
+                            <label htmlFor="edit-ticket-grd">GRD (facultatif)</label>
                             <select
                               id="edit-ticket-grd"
                               className="control"
-                              required
                               value={ticketEditForm.grdId}
                               disabled={ticketEditOptionsLoading}
                               onChange={(event) =>
@@ -299,7 +298,7 @@ export function TicketDetailView(props: TicketDetailViewProps) {
                                 })
                               }
                             >
-                              <option value="">Choisir un GRD</option>
+                              <option value="">Aucun GRD</option>
                               {ticketGrds.map((grd) => (
                                 <option key={grd.id} value={grd.id}>
                                   {grd.name}
@@ -333,6 +332,36 @@ export function TicketDetailView(props: TicketDetailViewProps) {
                                 setTicketEditForm({
                                   ...ticketEditForm,
                                   haulogyTicketNumber: event.target.value,
+                                })
+                              }
+                            />
+                          </div>
+                          <div className="field">
+                            <label htmlFor="edit-ticket-contract-ref">Référence contrat CT (facultatif)</label>
+                            <input
+                              id="edit-ticket-contract-ref"
+                              className="control"
+                              maxLength={50}
+                              value={ticketEditForm.contractReference}
+                              onChange={(event) =>
+                                setTicketEditForm({
+                                  ...ticketEditForm,
+                                  contractReference: event.target.value,
+                                })
+                              }
+                            />
+                          </div>
+                          <div className="field">
+                            <label htmlFor="edit-ticket-customer-ref">Référence client CM (facultatif)</label>
+                            <input
+                              id="edit-ticket-customer-ref"
+                              className="control"
+                              maxLength={50}
+                              value={ticketEditForm.customerReference}
+                              onChange={(event) =>
+                                setTicketEditForm({
+                                  ...ticketEditForm,
+                                  customerReference: event.target.value,
                                 })
                               }
                             />
@@ -500,6 +529,8 @@ export function TicketDetailView(props: TicketDetailViewProps) {
                         label="N° ticket Haulogy"
                         value={detail.haulogyTicketNumber ?? "Non renseigné"}
                       />
+                      <DetailValue label="Référence contrat (CT)" value={detail.contractReference ?? "Non renseignée"} />
+                      <DetailValue label="Référence client (CM)" value={detail.customerReference ?? "Non renseignée"} />
                       <DetailValue
                         label="Service"
                         value={detail.cell.service.name}

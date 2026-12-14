@@ -13,13 +13,20 @@ describe("validation des contrats de tickets", () => {
     expect(CreateTicketSchema.safeParse({ title: "Demande valide", description: "Description suffisamment longue", cellId: "cell-1", grdId: "grd-1" }).success).toBe(false);
     expect(CreateTicketSchema.safeParse({ title: "Demande valide", description: "Description suffisamment longue", cellId: "cell-1", categoryId: "category-1", grdId: "grd-1" }).success).toBe(true);
   });
-  it("exige un GRD et accepte PDL/PCE et numéro Haulogy facultatifs", () => {
+  it("accepte GRD, PDL/PCE, numéro Haulogy, références CT et CM facultatifs", () => {
     const base = { title: "Demande valide", description: "Description suffisamment longue", cellId: "cell-1", categoryId: "category-1" };
-    expect(CreateTicketSchema.safeParse(base).success).toBe(false);
-    const parsed = CreateTicketSchema.parse({ ...base, grdId: "grd-1", pdlPce: "  ", haulogyTicketNumber: " HAU-123 " });
+    const minimal = CreateTicketSchema.parse(base);
+    expect(minimal.grdId).toBeNull();
+    expect(minimal.contractReference).toBeNull();
+    expect(minimal.customerReference).toBeNull();
+    expect(CreateTicketSchema.parse({ ...base, grdId: "" }).grdId).toBeNull();
+    const parsed = CreateTicketSchema.parse({ ...base, grdId: "grd-1", pdlPce: "  ", haulogyTicketNumber: " HAU-123 ", contractReference: " CT-42 ", customerReference: "" });
+    expect(parsed.grdId).toBe("grd-1");
     expect(parsed.pdlPce).toBeNull();
     expect(parsed.haulogyTicketNumber).toBe("HAU-123");
-    expect(CreateTicketSchema.parse({ ...base, grdId: "grd-1" }).pdlPce).toBeNull();
+    expect(parsed.contractReference).toBe("CT-42");
+    expect(parsed.customerReference).toBeNull();
+    expect(CreateTicketSchema.safeParse({ ...base, contractReference: "x".repeat(51) }).success).toBe(false);
   });
   it("accepte une sous-catégorie facultative, vide enregistrée comme null", () => {
     const base = { title: "Demande valide", description: "Description suffisamment longue", cellId: "cell-1", categoryId: "category-1", grdId: "grd-1" };

@@ -30,6 +30,8 @@ export type Ticket = {
   grd: { id: string; name: string } | null;
   pdlPce: string | null;
   haulogyTicketNumber: string | null;
+  contractReference: string | null;
+  customerReference: string | null;
   creator: { id: string; firstName: string; lastName: string };
   assignee?: { id: string; firstName: string; lastName: string } | null;
 };
@@ -89,6 +91,8 @@ export type TicketEditForm = {
   grdId: string;
   pdlPce: string;
   haulogyTicketNumber: string;
+  contractReference: string;
+  customerReference: string;
   version: number;
 };
 

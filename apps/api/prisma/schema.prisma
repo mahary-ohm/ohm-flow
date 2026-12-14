@@ -142,6 +142,10 @@ model Ticket {
   grd                 Grd?                      @relation(fields: [grdId], references: [id], onDelete: Restrict)
   pdlPce              String?
   haulogyTicketNumber String?
+  /// Référence contrat (CT), facultative.
+  contractReference   String?
+  /// Référence client (CM), facultative.
+  customerReference   String?
   cellId              String
   cell                Cell                      @relation(fields: [cellId], references: [id], onDelete: Restrict)
   creatorId           String

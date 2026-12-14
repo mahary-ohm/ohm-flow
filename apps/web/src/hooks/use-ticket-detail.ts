@@ -17,6 +17,8 @@ const emptyEditForm: TicketEditForm = {
   grdId: "",
   pdlPce: "",
   haulogyTicketNumber: "",
+  contractReference: "",
+  customerReference: "",
   version: 1,
 };
 
@@ -68,6 +70,8 @@ export function useTicketDetail(feedback: Feedback, options: TicketOptions, refr
       grdId: detail.grdId ?? "",
       pdlPce: detail.pdlPce ?? "",
       haulogyTicketNumber: detail.haulogyTicketNumber ?? "",
+      contractReference: detail.contractReference ?? "",
+      customerReference: detail.customerReference ?? "",
       version: detail.version,
     });
     try {

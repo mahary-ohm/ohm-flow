@@ -265,7 +265,7 @@ Détruit la session et efface le cookie.
 
 | Paramètre | Type | Défaut | Description |
 |---|---|---|---|
-| `q` | string (≤ 120) | | Recherche insensible à la casse dans `reference`, `title`, `pdlPce` et `haulogyTicketNumber`. |
+| `q` | string (≤ 120) | | Recherche insensible à la casse dans `reference`, `title`, `pdlPce`, `haulogyTicketNumber`, `contractReference` et `customerReference`. |
 | `status` | `OPEN` \| `IN_PROGRESS` \| `WAITING` \| `RESOLVED` \| `CLOSED` | | Filtre par statut. |
 | `available` | `true` \| `false` | | Avec `true` : seulement les tickets non affectés ou affectés à l'utilisateur courant. |
 | `page` | entier ≥ 1 | `1` | |
@@ -292,9 +292,11 @@ curl -b cookies.txt "http://localhost:4000/api/v1/tickets?q=TCK-20261214&status=
 | `cellId` | string | oui | Cellule active d'un service actif |
 | `categoryId` | string | oui | Catégorie active |
 | `subcategoryId` | string \| null | non | Sous-catégorie active de cette catégorie ; vide = aucune |
-| `grdId` | string | oui | GRD actif |
+| `grdId` | string \| null | non | GRD actif ; vide = aucun |
 | `pdlPce` | string \| null | non | ≤ 50 caractères, une chaîne vide est enregistrée comme `null` |
 | `haulogyTicketNumber` | string \| null | non | ≤ 50 caractères, une chaîne vide est enregistrée comme `null` |
+| `contractReference` | string \| null | non | Référence contrat (CT), ≤ 50 caractères, une chaîne vide est enregistrée comme `null` |
+| `customerReference` | string \| null | non | Référence client (CM), ≤ 50 caractères, une chaîne vide est enregistrée comme `null` |
 
 ```json
 {
@@ -304,7 +306,9 @@ curl -b cookies.txt "http://localhost:4000/api/v1/tickets?q=TCK-20261214&status=
   "categoryId": "clx_cat",
   "grdId": "clx_grd",
   "pdlPce": "14123456789012",
-  "haulogyTicketNumber": "HLG-4521"
+  "haulogyTicketNumber": "HLG-4521",
+  "contractReference": "CT-001234",
+  "customerReference": "CM-005678"
 }
 ```
 
@@ -319,7 +323,7 @@ curl -b cookies.txt "http://localhost:4000/api/v1/tickets?q=TCK-20261214&status=
 { "ticket": { /* Ticket avec cell (+service), category, grd, creator */ } }
 ```
 
-**Erreurs** : `400` si la cellule, la catégorie ou le GRD est introuvable ou inactif, ou si la validation échoue.
+**Erreurs** : `400` si la cellule, la catégorie ou le GRD (s'il est fourni) est introuvable ou inactif, ou si la validation échoue.
 
 ### `GET /api/v1/tickets/:id`
 
@@ -342,9 +346,11 @@ curl -b cookies.txt "http://localhost:4000/api/v1/tickets?q=TCK-20261214&status=
 | `cellId` | string | Cellule active d'un service actif |
 | `categoryId` | string | Catégorie active |
 | `subcategoryId` | string \| null | Sous-catégorie de cette catégorie, ou vide / `null` pour aucune |
-| `grdId` | string | GRD actif, **ou** GRD actuel du ticket même s'il a été désactivé depuis |
+| `grdId` | string \| null | GRD actif, **ou** GRD actuel du ticket même s'il a été désactivé depuis ; vide / `null` pour aucun |
 | `pdlPce` | string \| null | ≤ 50 caractères |
 | `haulogyTicketNumber` | string \| null | ≤ 50 caractères |
+| `contractReference` | string \| null | Référence contrat (CT), ≤ 50 caractères |
+| `customerReference` | string \| null | Référence client (CM), ≤ 50 caractères |
 | `version` | entier > 0 | Version lue par le client |
 
 **Réponse 200** : `{ "ticket": TicketListItem }`
@@ -732,6 +738,8 @@ Les dates sont au format ISO 8601 et les identifiants sont des `cuid`.
   "grdId": "… | null",
   "pdlPce": "… | null",
   "haulogyTicketNumber": "… | null",
+  "contractReference": "… | null",
+  "customerReference": "… | null",
   "cellId": "…",
   "creatorId": "…",
   "assigneeId": "… | null",

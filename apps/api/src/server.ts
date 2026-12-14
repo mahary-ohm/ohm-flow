@@ -193,8 +193,7 @@ export async function buildServer() {
     if (input.subcategoryId && !(await prisma.ticketSubcategory.findFirst({ where: { id: input.subcategoryId, categoryId: input.categoryId, isActive: true } }))) {
       return reply.code(400).send({ error: subcategoryError });
     }
-    const activeGrd = await prisma.grd.findFirst({ where: { id: input.grdId, isActive: true } });
-    if (!activeGrd) return reply.code(400).send({ error: "Le GRD choisi est introuvable ou inactif" });
+    if (input.grdId && !(await prisma.grd.findFirst({ where: { id: input.grdId, isActive: true } }))) return reply.code(400).send({ error: "Le GRD choisi est introuvable ou inactif" });
     const created = await prisma.$transaction(async (tx) => {
       const period = referencePeriod(new Date());
       const counter = await tx.ticketReferenceCounter.upsert({ where: { period }, create: { period, next: 1 }, update: { next: { increment: 1 } } });
@@ -223,7 +222,9 @@ export async function buildServer() {
         ? prisma.ticketSubcategory.findFirst({ where: { id: input.subcategoryId, categoryId: input.categoryId, ...(input.subcategoryId === current.subcategoryId ? {} : { isActive: true }) } })
         : Promise.resolve(true),
       // Un GRD désactivé depuis reste accepté s'il est déjà celui du ticket.
-      prisma.grd.findFirst({ where: { id: input.grdId, ...(input.grdId === current.grdId ? {} : { isActive: true }) } }),
+      input.grdId
+        ? prisma.grd.findFirst({ where: { id: input.grdId, ...(input.grdId === current.grdId ? {} : { isActive: true }) } })
+        : Promise.resolve(true),
     ]);
     if (!activeCell) return reply.code(400).send({ error: "La cellule choisie est introuvable ou inactive" });
     if (!activeCategory) return reply.code(400).send({ error: "La catégorie choisie est introuvable ou inactive" });
@@ -232,7 +233,7 @@ export async function buildServer() {
 
     const updated = await prisma.ticket.updateMany({
       where: { id, ...notDeleted, creatorId: user.id, status: { in: ["OPEN", "IN_PROGRESS", "WAITING"] }, version: input.version },
-      data: { title: input.title, description: input.description, cellId: input.cellId, categoryId: input.categoryId, subcategoryId: input.subcategoryId, grdId: input.grdId, pdlPce: input.pdlPce, haulogyTicketNumber: input.haulogyTicketNumber, version: { increment: 1 } },
+      data: { title: input.title, description: input.description, cellId: input.cellId, categoryId: input.categoryId, subcategoryId: input.subcategoryId, grdId: input.grdId, pdlPce: input.pdlPce, haulogyTicketNumber: input.haulogyTicketNumber, contractReference: input.contractReference, customerReference: input.customerReference, version: { increment: 1 } },
     });
     if (!updated.count) return reply.code(409).send({ error: "Le ticket a changé d’état ou a été modifié simultanément" });
     return { ticket: await prisma.ticket.findUnique({ where: { id }, include: { cell: { include: { service: true } }, category: true, subcategory: true, grd: true, creator: safeUser, assignee: safeUser } }) };
