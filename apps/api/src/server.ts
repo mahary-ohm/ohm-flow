@@ -259,8 +259,9 @@ export async function buildServer() {
       if (!ticket) return { error: "Ticket introuvable", status: 404 } as const;
       if (ticket.version !== input.version) return { error: "Le ticket a ete modifie. Rechargez la page.", status: 409 } as const;
       if (input.agentId) {
-        const eligible = await tx.agentCell.findFirst({ where: { agentId: input.agentId, cellId: ticket.cellId, agent: { role: "AGENT", isActive: true } } });
-        if (!eligible) return { error: "Cet agent n'est pas actif ou autorise pour cette cellule", status: 400 } as const;
+        // Un administrateur actif est affectable à tout ticket ; un agent doit être autorisé sur la cellule du ticket.
+        const eligible = await tx.user.findFirst({ where: { id: input.agentId, isActive: true, OR: [{ role: "ADMIN" }, { role: "AGENT", agentCells: { some: { cellId: ticket.cellId } } }] }, select: { id: true } });
+        if (!eligible) return { error: "Cette personne n'est pas active, ou n'est pas un agent autorisé pour cette cellule", status: 400 } as const;
       }
       const changed = await tx.ticket.updateMany({ where: { id, ...notDeleted, version: input.version }, data: { assigneeId: input.agentId, ...(input.agentId && ticket.status === "OPEN" ? { status: "IN_PROGRESS" as const } : {}), version: { increment: 1 } } });
       if (!changed.count) return { error: "Le ticket a ete modifie simultanement", status: 409 } as const;

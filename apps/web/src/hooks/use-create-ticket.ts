@@ -2,6 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
+import { toast } from "sonner";
 import { z } from "zod";
 import { CreateTicketSchema } from "@ohmflow/shared";
 import { api } from "../lib/api";
@@ -16,16 +17,21 @@ export function useCreateTicket(feedback: Feedback, onCreated: () => Promise<voi
     resolver: zodResolver(CreateTicketSchema),
   });
 
+  /** Le résultat (succès avec la référence attribuée, ou erreur) est notifié par un toast. */
   async function createTicket(values: CreateTicketValues) {
-    await feedback.run(
+    let reference = "";
+    const created = await feedback.run(
       async () => {
-        await api("/tickets", { method: "POST", body: JSON.stringify(values) });
+        const data = await api<{ ticket: { reference: string } }>("/tickets", { method: "POST", body: JSON.stringify(values) });
+        reference = data.ticket.reference;
         ticketForm.reset();
         await onCreated();
       },
       "Création impossible",
-      "Votre demande a bien été créée.",
+      undefined,
+      { toast: true },
     );
+    if (created) toast.success("Votre demande a bien été créée.", { description: `Référence ${reference}` });
   }
 
   return { ticketForm, createTicket };

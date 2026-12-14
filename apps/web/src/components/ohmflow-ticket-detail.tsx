@@ -9,7 +9,7 @@ import type { TicketDetail, TicketEditForm, User, View } from "./ohmflow-types";
 
 export type { TicketEditForm };
 
-type AgentOption = { id: string; firstName: string; lastName: string };
+type AgentOption = { id: string; firstName: string; lastName: string; role: User["role"] };
 
 export type TicketDetailViewProps = {
   user: User;
@@ -55,6 +55,32 @@ export function TicketDetailView(props: TicketDetailViewProps) {
     selectedAgent, setSelectedAgent, assignTicket, changeStatus, deleteTicket, dateShort,
   } = props;
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+
+  // Même règle que l'API : pour clôturer, il faut avoir commenté depuis le dernier changement de statut
+  // (normalement le passage en « Résolu »). L'historique est trié par date croissante.
+  const lastStatusChange = detail.statusHistory.at(-1)?.createdAt;
+  const hasClosingComment = detail.comments.some(
+    (entry) =>
+      entry.author.id === user.id &&
+      (!lastStatusChange || new Date(entry.createdAt) > new Date(lastStatusChange)),
+  );
+
+  const statusOption = (status: TicketStatus) => {
+    const blocked = status === "CLOSED" && !hasClosingComment;
+    return (
+      <option key={status} value={status} disabled={blocked}>
+        {labels[status]}
+        {blocked ? " (commentaire requis)" : ""}
+      </option>
+    );
+  };
+
+  const closingHint = (canBeClosed: boolean) =>
+    canBeClosed && !hasClosingComment ? (
+      <span className="activity-meta">
+        Pour clôturer ce ticket, ajoutez d’abord un commentaire dans l’historique.
+      </span>
+    ) : null;
 
   async function confirmDelete() {
     const deleted = await deleteTicket();
@@ -420,7 +446,7 @@ export function TicketDetailView(props: TicketDetailViewProps) {
                         >
                           <label className="field">
                             <span className="detail-label">
-                              AFFECTER À UN AGENT
+                              AFFECTER À UN AGENT OU UN ADMINISTRATEUR
                             </span>
                             <select
                               className="control"
@@ -431,24 +457,34 @@ export function TicketDetailView(props: TicketDetailViewProps) {
                               <option value="">
                                 {agentsLoading
                                   ? "Chargement des agents…"
-                                  : "Choisir un agent autorisé…"}
+                                  : "Choisir un agent ou un administrateur…"}
                               </option>
-                              {eligibleAgents.map((agent) => (
-                                <option key={agent.id} value={agent.id}>
-                                  {agent.firstName} {agent.lastName}
-                                  {detail.assignee?.id === agent.id
-                                    ? " (actuel)"
-                                    : ""}
-                                </option>
-                              ))}
+                              {(["AGENT", "ADMIN"] as const).map((role) => {
+                                const people = eligibleAgents.filter((person) => person.role === role);
+                                if (!people.length) return null;
+                                return (
+                                  <optgroup
+                                    key={role}
+                                    label={role === "AGENT" ? `Agents de la cellule ${detail.cell.name}` : "Administrateurs"}
+                                  >
+                                    {people.map((person) => (
+                                      <option key={person.id} value={person.id}>
+                                        {person.firstName} {person.lastName}
+                                        {person.id === user.id ? " (moi)" : ""}
+                                        {detail.assignee?.id === person.id ? " (actuel)" : ""}
+                                      </option>
+                                    ))}
+                                  </optgroup>
+                                );
+                              })}
                             </select>
                           </label>
                           {agentsLoadError ? (
                             <span className="field-error">{agentsLoadError}</span>
-                          ) : !agentsLoading && eligibleAgents.length === 0 ? (
+                          ) : !agentsLoading && !eligibleAgents.some((person) => person.role === "AGENT") ? (
                             <span className="activity-meta">
                               Aucun agent actif n’est autorisé pour la cellule {detail.cell.name}.
-                              Vérifiez les cellules de traitement dans la fiche utilisateur de l’agent.
+                              Vous pouvez affecter un administrateur, ou vérifier les cellules de traitement dans la fiche utilisateur de l’agent.
                             </span>
                           ) : null}
                           <button
@@ -490,13 +526,10 @@ export function TicketDetailView(props: TicketDetailViewProps) {
                                       : detail.status === "CLOSED"
                                         ? ["IN_PROGRESS"]
                                         : ["IN_PROGRESS"]
-                                ).map((status) => (
-                                  <option key={status} value={status}>
-                                    {labels[status as TicketStatus]}
-                                  </option>
-                                ))}
+                                ).map((status) => statusOption(status as TicketStatus))}
                               </select>
                             </label>
+                            {closingHint(detail.status === "RESOLVED")}
                           </div>
                         )}
                       {user.role === "ADMIN" && (
@@ -519,13 +552,10 @@ export function TicketDetailView(props: TicketDetailViewProps) {
                               }
                             >
                               <option value="">Choisir une action…</option>
-                              {statusTransitions[detail.status].map((status) => (
-                                <option key={status} value={status}>
-                                  {labels[status as TicketStatus]}
-                                </option>
-                              ))}
+                              {statusTransitions[detail.status].map(statusOption)}
                             </select>
                           </label>
+                          {closingHint(statusTransitions[detail.status].includes("CLOSED"))}
                         </div>
                       )}
                     </div>

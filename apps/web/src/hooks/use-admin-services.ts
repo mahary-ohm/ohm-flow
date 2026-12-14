@@ -61,8 +61,21 @@ export function useAdminServices(api: ApiClient) {
     }
   }
 
+  /** Renomme un service ou une cellule ; renvoie false en cas d'échec (nom déjà pris, trop court…). */
+  async function rename(kind: "service" | "cell", id: string, name: string) {
+    try {
+      await api(`/${kind === "service" ? "services" : "cells"}/${id}`, { method: "PATCH", body: JSON.stringify({ name: name.trim() }) });
+      setError("");
+      await load();
+      return true;
+    } catch (e) {
+      setError(errorMessage(e, "Modification impossible"));
+      return false;
+    }
+  }
+
   return {
     items, error, serviceName, setServiceName, cellName, setCellName,
-    serviceId, setServiceId, createService, createCell, toggleCell,
+    serviceId, setServiceId, createService, createCell, toggleCell, rename,
   };
 }

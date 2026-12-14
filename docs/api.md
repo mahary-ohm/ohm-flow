@@ -370,17 +370,19 @@ Prend en charge un ticket de façon atomique : `assigneeId` devient l'agent cour
 
 | Champ | Type | Description |
 |---|---|---|
-| `agentId` | string \| null | Agent à affecter, ou `null` pour désaffecter. |
+| `agentId` | string \| null | Agent ou administrateur à affecter, ou `null` pour désaffecter. |
 | `version` | entier > 0 | Version lue par le client. |
 
 **Effets**
-- L'agent doit avoir le rôle `AGENT`, être actif et être autorisé sur la cellule du ticket.
-- Si un agent est affecté à un ticket `OPEN`, le statut passe à `IN_PROGRESS` (historisé avec le commentaire « Affectation par un administrateur »).
+- La personne affectée doit être active et :
+  - soit avoir le rôle `ADMIN` : un administrateur est affectable à tout ticket, quelle que soit sa cellule ou sa catégorie ;
+  - soit avoir le rôle `AGENT` et être autorisée sur la cellule du ticket.
+- Si quelqu'un est affecté à un ticket `OPEN`, le statut passe à `IN_PROGRESS` (historisé avec le commentaire « Affectation par un administrateur »).
 - L'affectation est historisée (`fromId` → `toId`).
 
 **Réponse 200** : `{ "ticket": Ticket + assignee }`
 
-**Erreurs** : `400` agent non éligible, `404` ticket introuvable, `409` version obsolète ou modification simultanée.
+**Erreurs** : `400` personne non éligible (inactive, ou agent non autorisé sur la cellule), `404` ticket introuvable, `409` version obsolète ou modification simultanée.
 
 ### `PATCH /api/v1/tickets/:id/status`
 

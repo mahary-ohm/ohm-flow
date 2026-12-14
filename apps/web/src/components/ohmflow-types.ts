@@ -61,6 +61,7 @@ export type AgentOption = {
   id: string;
   firstName: string;
   lastName: string;
+  role: Role;
   isActive: boolean;
   agentCells: { cellId: string }[];
 };
