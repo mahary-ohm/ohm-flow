@@ -1,5 +1,6 @@
-import { Plus } from "lucide-react";
-import { useReferenceList } from "../hooks/use-reference-list";
+import { Pencil, Plus } from "lucide-react";
+import { useState, type KeyboardEvent } from "react";
+import { useReferenceList, type ReferenceItem } from "../hooks/use-reference-list";
 import type { ApiClient } from "../lib/api";
 import { Empty } from "./ohmflow-tickets";
 
@@ -8,6 +9,7 @@ const messages = {
   created: "La catégorie a été créée.",
   createError: "Création de la catégorie impossible",
   deactivated: "La catégorie a été désactivée.",
+  updated: "La catégorie a été modifiée.",
   reactivated: "La catégorie a été réactivée.",
   updateError: "Modification de la catégorie impossible",
 };
@@ -15,8 +17,21 @@ const messages = {
 export function AdminTicketCategories({ api }: { api: ApiClient }) {
   const {
     items, name, setName, description, setDescription, error, success, busy,
-    create: createCategory, toggle: toggleCategory,
+    create: createCategory, toggle: toggleCategory, update: updateCategory,
   } = useReferenceList(api, "/ticket-categories", messages);
+  // Catégorie en cours de modification (une seule à la fois).
+  const [editing, setEditing] = useState<{ item: ReferenceItem; name: string; description: string } | null>(null);
+  const canSave = Boolean(editing && editing.name.trim().length >= 2 && !busy);
+
+  const saveEdit = async () => {
+    if (!editing || !canSave) return;
+    if (await updateCategory(editing.item, editing)) setEditing(null);
+  };
+  // Entrée enregistre, Échap annule (pas de <form> possible autour d'une ligne de tableau).
+  const editKeys = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === 'Enter') void saveEdit();
+    if (event.key === 'Escape') setEditing(null);
+  };
 
   return (
     <>
@@ -70,22 +85,71 @@ export function AdminTicketCategories({ api }: { api: ApiClient }) {
                   <th>Nom</th>
                   <th>Description</th>
                   <th>État</th>
-                  <th>Action</th>
+                  <th>Modification</th>
+                  <th>Activation</th>
                 </tr>
               </thead>
               <tbody>
-                {items.map((category) => (
-                  <tr key={category.id}>
-                    <td><strong>{category.name}</strong></td>
-                    <td className="muted">{category.description || '—'}</td>
-                    <td>
-                      <span className={`status ${category.isActive ? 'status-RESOLVED' : 'status-CLOSED'}`}>{category.isActive ? 'Active' : 'Désactivée'}</span>
-                    </td>
-                    <td>
-                      <button className="table-link" onClick={() => void toggleCategory(category)}>{category.isActive ? 'Désactiver' : 'Réactiver'}</button>
-                    </td>
-                  </tr>
-                ))}
+                {items.map((category) =>
+                  editing?.item.id === category.id ? (
+                    <tr key={category.id}>
+                      <td>
+                        <input
+                          className="control"
+                          aria-label="Nom de la catégorie"
+                          autoFocus
+                          maxLength={80}
+                          value={editing.name}
+                          onChange={(event) => setEditing({ ...editing, name: event.target.value })}
+                          onKeyDown={editKeys}
+                        />
+                      </td>
+                      <td>
+                        <input
+                          className="control"
+                          aria-label="Description de la catégorie"
+                          maxLength={500}
+                          placeholder="Description (facultative)"
+                          value={editing.description}
+                          onChange={(event) => setEditing({ ...editing, description: event.target.value })}
+                          onKeyDown={editKeys}
+                          style={{ width: '100%', minWidth: 220 }}
+                        />
+                      </td>
+                      <td>
+                        <span className={`status ${category.isActive ? 'status-RESOLVED' : 'status-CLOSED'}`}>{category.isActive ? 'Active' : 'Désactivée'}</span>
+                      </td>
+                      <td>
+                        <button className="table-link" disabled={!canSave} onClick={() => void saveEdit()}>{busy ? 'Enregistrement…' : 'Enregistrer'}</button>
+                        <button className="table-link" style={{ color: '#68756d' }} onClick={() => setEditing(null)}>Annuler</button>
+                      </td>
+                      <td>
+                        <button className="table-link" onClick={() => void toggleCategory(category)}>{category.isActive ? 'Désactiver' : 'Réactiver'}</button>
+                      </td>
+                    </tr>
+                  ) : (
+                    <tr key={category.id}>
+                      <td><strong>{category.name}</strong></td>
+                      <td className="muted">{category.description || '—'}</td>
+                      <td>
+                        <span className={`status ${category.isActive ? 'status-RESOLVED' : 'status-CLOSED'}`}>{category.isActive ? 'Active' : 'Désactivée'}</span>
+                      </td>
+                      <td>
+                        <button
+                          className="table-link"
+                          style={{ display: 'inline-flex', alignItems: 'center', gap: 4, whiteSpace: 'nowrap' }}
+                          onClick={() => setEditing({ item: category, name: category.name, description: category.description ?? '' })}
+                        >
+                          <Pencil size={11} style={{ flex: 'none' }} />
+                          Modifier
+                        </button>
+                      </td>
+                      <td>
+                        <button className="table-link" onClick={() => void toggleCategory(category)}>{category.isActive ? 'Désactiver' : 'Réactiver'}</button>
+                      </td>
+                    </tr>
+                  ),
+                )}
               </tbody>
             </table>
           </div>

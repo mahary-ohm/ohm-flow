@@ -8,6 +8,7 @@ const messages = {
   created: "Le GRD a été créé.",
   createError: "Création du GRD impossible",
   deactivated: "Le GRD a été désactivé.",
+  updated: "Le GRD a été modifié.",
   reactivated: "Le GRD a été réactivé.",
   updateError: "Modification du GRD impossible",
 };

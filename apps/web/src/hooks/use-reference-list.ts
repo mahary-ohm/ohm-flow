@@ -11,6 +11,7 @@ export type ReferenceListMessages = {
   createError: string;
   deactivated: string;
   reactivated: string;
+  updated: string;
   updateError: string;
 };
 
@@ -74,5 +75,26 @@ export function useReferenceList(api: ApiClient, path: string, messages: Referen
     }
   }
 
-  return { items, name, setName, description, setDescription, error, success, busy, create, toggle };
+  /** Modifie le nom et la description ; une description vide est effacée. Renvoie false en cas d'échec. */
+  async function update(item: ReferenceItem, changes: { name: string; description: string }) {
+    setBusy(true);
+    setError("");
+    setSuccess("");
+    try {
+      await api(`${path}/${item.id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ name: changes.name.trim(), description: changes.description.trim() || null }),
+      });
+      setSuccess(messages.updated);
+      await load();
+      return true;
+    } catch (e) {
+      setError(errorMessage(e, messages.updateError));
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return { items, name, setName, description, setDescription, error, success, busy, create, toggle, update };
 }
