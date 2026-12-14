@@ -1,27 +1,38 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import type { View } from "../components/ohmflow-types";
-import { WorkspaceViews } from "../components/ohmflow-workspace";
-import { TicketDetailView } from "../components/ohmflow-ticket-detail";
-import { AppShell } from "../components/ohmflow-shell";
-import { api, dateShort, Empty, initials, labels, roleNames, Status } from "../components/ohmflow-ui";
-import { LoginScreen } from "../components/ohmflow-login";
-import { buildMetricCards, buildNavigation, pageTitles } from "../components/ohmflow-dashboard-config";
-import { errorMessage } from "../lib/api";
-import { useAuth } from "../hooks/use-auth";
-import { useFeedback } from "../hooks/use-feedback";
-import { useDashboard } from "../hooks/use-dashboard";
-import { useTicketList } from "../hooks/use-ticket-list";
-import { useTicketOptions } from "../hooks/use-ticket-options";
-import { useTicketDetail } from "../hooks/use-ticket-detail";
-import { useAgentOptions } from "../hooks/use-agent-options";
-import { useCreateTicket } from "../hooks/use-create-ticket";
+import { usePathname, useRouter } from "next/navigation";
+import type { View } from "../../components/ohmflow-types";
+import { canOpenView, parseRoute, pathForTicket, pathForView } from "../../lib/routes";
+import { WorkspaceViews } from "../../components/ohmflow-workspace";
+import { TicketDetailView } from "../../components/ohmflow-ticket-detail";
+import { AppShell } from "../../components/ohmflow-shell";
+import { api, dateShort, Empty, initials, labels, roleNames, Status } from "../../components/ohmflow-ui";
+import { LoginScreen } from "../../components/ohmflow-login";
+import { buildMetricCards, buildNavigation, pageTitles } from "../../components/ohmflow-dashboard-config";
+import { errorMessage } from "../../lib/api";
+import { useAuth } from "../../hooks/use-auth";
+import { useFeedback } from "../../hooks/use-feedback";
+import { useDashboard } from "../../hooks/use-dashboard";
+import { useTicketList } from "../../hooks/use-ticket-list";
+import { useTicketOptions } from "../../hooks/use-ticket-options";
+import { useTicketDetail } from "../../hooks/use-ticket-detail";
+import { useAgentOptions } from "../../hooks/use-agent-options";
+import { useCreateTicket } from "../../hooks/use-create-ticket";
 
+/**
+ * Application à page unique dont l'écran et le ticket ouvert sont portés par l'adresse
+ * (voir lib/routes.ts) : chaque ticket a un lien partageable, le rechargement et
+ * le bouton Retour du navigateur fonctionnent.
+ */
 export default function Home() {
   const auth = useAuth();
   const user = auth.user;
-  const [view, setView] = useState<View>("dashboard");
+  const router = useRouter();
+  const route = parseRoute(usePathname());
+  const view: View = route?.view ?? "dashboard";
+  const routeTicketId = route?.ticketId ?? null;
+  const goTo = useCallback((next: View) => router.push(pathForView(next)), [router]);
   const [mobileNav, setMobileNav] = useState(false);
 
   const feedback = useFeedback();
@@ -44,9 +55,27 @@ export default function Home() {
   const ticket = useTicketDetail(feedback, options, refreshLists);
   const agents = useAgentOptions(user?.role === "ADMIN", ticket.detail?.id, ticket.detail?.cellId);
   const creation = useCreateTicket(feedback, async () => {
-    setView("tickets");
+    goTo("tickets");
     await refreshLists();
   });
+
+  // Adresse inconnue ou écran non autorisé pour ce rôle : retour à la vue d'ensemble.
+  const routeAllowed = route !== null && (!user || canOpenView(route.view, user.role));
+  useEffect(() => {
+    if (user && !routeAllowed) router.replace(pathForView("dashboard"));
+  }, [user, routeAllowed, router]);
+
+  // Le ticket affiché suit l'adresse /tickets/<id> : ouverture au chargement ou à la navigation, fermeture sinon.
+  const { openTicket, closeTicket } = ticket;
+  const detailId = ticket.detail?.id;
+  useEffect(() => {
+    if (!user) return;
+    if (routeTicketId) {
+      if (routeTicketId !== detailId) void openTicket({ id: routeTicketId });
+    } else if (detailId) {
+      closeTicket();
+    }
+  }, [user, routeTicketId, detailId, openTicket, closeTicket]);
 
   // Les listes de choix du formulaire de création sont chargées à l'ouverture de la vue.
   const { load: loadOptions } = options;
@@ -80,19 +109,23 @@ export default function Home() {
     );
 
   const navClick = (next: View) => {
-    setView(next);
+    goTo(next);
     list.setPage(1);
-    ticket.closeTicket();
     feedback.clear();
     setMobileNav(false);
   };
   const logout = async () => {
     await auth.logout();
     ticket.closeTicket();
-    setView("dashboard");
+    goTo("dashboard");
   };
+  // Ouvrir un ticket = naviguer vers son adresse ; l'effet ci-dessus le charge.
+  const openTicketLink = (target: { id: string }) => router.push(pathForTicket(target.id));
 
-  const { detail } = ticket;
+  // Seul le ticket désigné par l'adresse est affiché (évite d'afficher l'ancien pendant une navigation).
+  const detail = routeTicketId && ticket.detail?.id === routeTicketId ? ticket.detail : null;
+  // Pendant le chargement d'un ticket demandé par l'adresse, on n'affiche pas la liste en dessous.
+  const ticketLoading = Boolean(routeTicketId && !detail && !feedback.error);
   const userName = `${user.firstName} ${user.lastName}`;
   const heading = detail ? detail.reference : pageTitles[view];
 
@@ -104,6 +137,13 @@ export default function Home() {
       <section className="workspace fade-in">
         {feedback.error && <div className="error-banner">{feedback.error}</div>}
         {feedback.success && <div className="success-banner">{feedback.success}</div>}
+        {ticketLoading ? (
+          <div style={{ maxWidth: 420 }}>
+            <div className="skeleton" />
+            <div style={{ height: 8 }} />
+            <div className="skeleton" style={{ width: "70%" }} />
+          </div>
+        ) : (
         <WorkspaceViews
           api={api}
           user={user}
@@ -121,7 +161,7 @@ export default function Home() {
           statusFilter={list.statusFilter}
           setStatusFilter={list.changeStatusFilter}
           navClick={navClick}
-          openTicket={ticket.openTicket}
+          openTicket={openTicketLink}
           ticketForm={creation.ticketForm}
           createTicket={creation.createTicket}
           busy={feedback.busy}
@@ -132,12 +172,12 @@ export default function Home() {
           metricCards={buildMetricCards(user.role, dashboard.metrics)}
           {...{ roleNames, initials, labels, Status, Empty }}
         />
+        )}
         {detail && (
           <TicketDetailView
             user={user}
             detail={detail}
-            setDetail={ticket.setDetail}
-            setView={setView}
+            goTo={goTo}
             busy={feedback.busy}
             ticketCanBeEdited={ticket.canEdit(user.id)}
             ticketEditMode={ticket.ticketEditMode}

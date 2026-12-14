@@ -5,7 +5,7 @@ import { ArrowLeft, Check, Clock3, MessageSquareText, Pencil, Settings2, Trash2 
 import { statusTransitions, type TicketStatus } from "@ohmflow/shared";
 import { DetailValue } from "./ohmflow-admin";
 import { ConfirmDialog } from "./ohmflow-confirm-dialog";
-import type { TicketDetail, TicketEditForm, User, View } from "./ohmflow-types";
+import type { CategoryOption, TicketDetail, TicketEditForm, User, View } from "./ohmflow-types";
 
 export type { TicketEditForm };
 
@@ -23,13 +23,13 @@ export type TicketDetailViewProps = {
   ticketEditForm: TicketEditForm;
   setTicketEditForm: Dispatch<SetStateAction<TicketEditForm>>;
   ticketCells: { id: string; name: string; service: { name: string } }[];
-  ticketCategories: { id: string; name: string; description?: string | null }[];
+  ticketCategories: CategoryOption[];
   ticketGrds: { id: string; name: string }[];
   saveTicketEdit: (event: FormEvent<HTMLFormElement>) => void | Promise<void>;
   beginTicketEdit: () => void | Promise<void>;
   claimTicket: () => void | Promise<void>;
-  setDetail: Dispatch<SetStateAction<TicketDetail | null>>;
-  setView: Dispatch<SetStateAction<View>>;
+  /** Navigue vers un écran (l'adresse change, le ticket se ferme). */
+  goTo: (view: View) => void;
   busy: boolean;
   comment: string;
   setComment: (value: string) => void;
@@ -50,11 +50,22 @@ export function TicketDetailView(props: TicketDetailViewProps) {
     user, detail, labels, Status, ticketCanBeEdited, ticketEditMode,
     setTicketEditMode, ticketEditOptionsLoading, ticketEditForm,
     setTicketEditForm, ticketCells, ticketCategories, ticketGrds, saveTicketEdit,
-    beginTicketEdit, claimTicket, setDetail, setView, busy, comment,
+    beginTicketEdit, claimTicket, goTo, busy, comment,
     setComment, addComment, agentsLoading, eligibleAgents, agentsLoadError,
     selectedAgent, setSelectedAgent, assignTicket, changeStatus, deleteTicket, dateShort,
   } = props;
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+
+  // Sous-catégories actives de la catégorie choisie ; celle déjà enregistrée reste proposée même désactivée.
+  const editSubcategoryOptions = (() => {
+    const active =
+      ticketCategories
+        .find((category) => category.id === ticketEditForm.categoryId)
+        ?.subcategories.filter((subcategory) => subcategory.isActive) ?? [];
+    const current = detail.subcategory;
+    const keepCurrent = current && ticketEditForm.categoryId === detail.categoryId && !active.some((item) => item.id === current.id);
+    return keepCurrent ? [...active, current] : active;
+  })();
 
   // Même règle que l'API : pour clôturer, il faut avoir commenté depuis le dernier changement de statut
   // (normalement le passage en « Résolu »). L'historique est trié par date croissante.
@@ -86,7 +97,7 @@ export function TicketDetailView(props: TicketDetailViewProps) {
     const deleted = await deleteTicket();
     setConfirmDeleteOpen(false);
     // Le résultat est notifié par un toast ; en cas de succès, retour à la liste des tickets.
-    if (deleted) setView("tickets");
+    if (deleted) goTo("tickets");
   }
 
   return (
@@ -116,10 +127,7 @@ export function TicketDetailView(props: TicketDetailViewProps) {
                   )}
                   <button
                     className="button button-secondary"
-                    onClick={() => {
-                      setDetail(null);
-                      setView(user.role === "AGENT" ? "agents" : "tickets");
-                    }}
+                    onClick={() => goTo(user.role === "AGENT" ? "agents" : "tickets")}
                   >
                     <ArrowLeft />
                     Retour
@@ -232,6 +240,8 @@ export function TicketDetailView(props: TicketDetailViewProps) {
                                 setTicketEditForm({
                                   ...ticketEditForm,
                                   categoryId: event.target.value,
+                                  // Les sous-catégories dépendent de la catégorie.
+                                  subcategoryId: "",
                                 })
                               }
                             >
@@ -239,6 +249,30 @@ export function TicketDetailView(props: TicketDetailViewProps) {
                               {ticketCategories.map((category) => (
                                 <option key={category.id} value={category.id}>
                                   {category.name}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                          <div className="field">
+                            <label htmlFor="edit-ticket-subcategory">Sous-catégorie (facultative)</label>
+                            <select
+                              id="edit-ticket-subcategory"
+                              className="control"
+                              value={ticketEditForm.subcategoryId}
+                              disabled={ticketEditOptionsLoading || !editSubcategoryOptions.length}
+                              onChange={(event) =>
+                                setTicketEditForm({
+                                  ...ticketEditForm,
+                                  subcategoryId: event.target.value,
+                                })
+                              }
+                            >
+                              <option value="">
+                                {editSubcategoryOptions.length ? "Aucune sous-catégorie" : "Pas de sous-catégorie pour cette catégorie"}
+                              </option>
+                              {editSubcategoryOptions.map((subcategory) => (
+                                <option key={subcategory.id} value={subcategory.id}>
+                                  {subcategory.name}
                                 </option>
                               ))}
                             </select>
@@ -421,6 +455,10 @@ export function TicketDetailView(props: TicketDetailViewProps) {
                       <DetailValue
                         label="Catégorie"
                         value={detail.category?.name ?? "Sans catégorie"}
+                      />
+                      <DetailValue
+                        label="Sous-catégorie"
+                        value={detail.subcategory?.name ?? "Aucune"}
                       />
                       <DetailValue label="GRD" value={detail.grd?.name ?? "Non renseigné"} />
                       <DetailValue label="PDL / PCE" value={detail.pdlPce ?? "Non renseigné"} />

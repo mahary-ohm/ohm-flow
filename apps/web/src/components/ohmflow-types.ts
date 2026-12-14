@@ -24,6 +24,8 @@ export type Ticket = {
   cell: { name: string; service: { name: string } };
   categoryId: string | null;
   category: { id: string; name: string } | null;
+  subcategoryId: string | null;
+  subcategory: { id: string; name: string } | null;
   grdId: string | null;
   grd: { id: string; name: string } | null;
   pdlPce: string | null;
@@ -55,7 +57,8 @@ export type TicketDetail = Ticket & {
 };
 
 export type CellOption = { id: string; name: string; service: { name: string } };
-export type CategoryOption = { id: string; name: string; description?: string | null };
+export type SubcategoryOption = { id: string; name: string; description?: string | null; isActive: boolean };
+export type CategoryOption = { id: string; name: string; description?: string | null; subcategories: SubcategoryOption[] };
 export type GrdOption = { id: string; name: string };
 export type AgentOption = {
   id: string;
@@ -72,6 +75,7 @@ export type TicketEditForm = {
   description: string;
   cellId: string;
   categoryId: string;
+  subcategoryId: string;
   grdId: string;
   pdlPce: string;
   haulogyTicketNumber: string;

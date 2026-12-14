@@ -10,7 +10,7 @@ import swaggerUi from "@fastify/swagger-ui";
 import argon2 from "argon2";
 import { z, ZodError } from "zod";
 import { Prisma } from "@prisma/client";
-import { ChangeStatusSchema, CommentSchema, CreateGrdSchema, UpdateGrdSchema, CreateTicketCategorySchema, CreateTicketSchema, TicketQuerySchema, UpdateTicketCategorySchema, UpdateTicketSchema, statusTransitions, type Role } from "@ohmflow/shared";
+import { ChangeStatusSchema, CommentSchema, CreateGrdSchema, UpdateGrdSchema, CreateTicketCategorySchema, CreateTicketSchema, CreateTicketSubcategorySchema, UpdateTicketSubcategorySchema, TicketQuerySchema, UpdateTicketCategorySchema, UpdateTicketSchema, statusTransitions, type Role } from "@ohmflow/shared";
 import { prisma } from "./db.js";
 import { buildTicketListWhere, notDeleted, ticketVisibilityScope } from "./ticket-scope.js";
 import { formatTicketReference, referencePeriod } from "./ticket-reference.js";
@@ -27,6 +27,8 @@ const safeUser = { select: { id: true, firstName: true, lastName: true, email: t
 declare module "fastify" {
   interface FastifyRequest { authUser: AuthUser | null }
 }
+
+const subcategoryError = "La sous-catégorie choisie est introuvable, inactive ou n'appartient pas à la catégorie";
 
 const prismaErrorStatus: Record<string, { status: number; message: string }> = {
   P2002: { status: 409, message: "Une ressource avec cette valeur existe déjà" },
@@ -161,7 +163,7 @@ export async function buildServer() {
       prisma.ticket.count({ where: { ...scope, status: "IN_PROGRESS" } }),
       prisma.ticket.count({ where: { ...scope, status: "WAITING" } }),
       prisma.ticket.count({ where: { ...scope, status: "RESOLVED" } }),
-      prisma.ticket.findMany({ where: scope, orderBy: { updatedAt: "desc" }, take: 8, include: { cell: { include: { service: true } }, category: true, grd: true, creator: safeUser, assignee: safeUser } }),
+      prisma.ticket.findMany({ where: scope, orderBy: { updatedAt: "desc" }, take: 8, include: { cell: { include: { service: true } }, category: true, subcategory: true, grd: true, creator: safeUser, assignee: safeUser } }),
       user.role === "ADMIN" || user.role === "AGENT" ? prisma.ticket.count({ where: { ...scope, status: "OPEN", assigneeId: null } }) : Promise.resolve(0),
       user.role === "ADMIN" ? prisma.user.count({ where: { isActive: true } }) : Promise.resolve(null),
     ]);
@@ -173,7 +175,7 @@ export async function buildServer() {
     const user = request.authUser!;
     const where = buildTicketListWhere(user, query);
     const [items, total] = await Promise.all([
-      prisma.ticket.findMany({ where, orderBy: { updatedAt: "desc" }, skip: (query.page - 1) * query.pageSize, take: query.pageSize, include: { cell: { include: { service: true } }, category: true, grd: true, creator: safeUser, assignee: safeUser } }),
+      prisma.ticket.findMany({ where, orderBy: { updatedAt: "desc" }, skip: (query.page - 1) * query.pageSize, take: query.pageSize, include: { cell: { include: { service: true } }, category: true, subcategory: true, grd: true, creator: safeUser, assignee: safeUser } }),
       prisma.ticket.count({ where }),
     ]);
     return { items, total, page: query.page, pageSize: query.pageSize };
@@ -186,12 +188,15 @@ export async function buildServer() {
     if (!activeCell) return reply.code(400).send({ error: "La cellule choisie est introuvable ou inactive" });
     const activeCategory = await prisma.ticketCategory.findFirst({ where: { id: input.categoryId, isActive: true } });
     if (!activeCategory) return reply.code(400).send({ error: "La catégorie choisie est introuvable ou inactive" });
+    if (input.subcategoryId && !(await prisma.ticketSubcategory.findFirst({ where: { id: input.subcategoryId, categoryId: input.categoryId, isActive: true } }))) {
+      return reply.code(400).send({ error: subcategoryError });
+    }
     const activeGrd = await prisma.grd.findFirst({ where: { id: input.grdId, isActive: true } });
     if (!activeGrd) return reply.code(400).send({ error: "Le GRD choisi est introuvable ou inactif" });
     const created = await prisma.$transaction(async (tx) => {
       const period = referencePeriod(new Date());
       const counter = await tx.ticketReferenceCounter.upsert({ where: { period }, create: { period, next: 1 }, update: { next: { increment: 1 } } });
-      const ticket = await tx.ticket.create({ data: { ...input, reference: formatTicketReference(period, counter.next), creatorId: user.id }, include: { cell: { include: { service: true } }, category: true, grd: true, creator: safeUser } });
+      const ticket = await tx.ticket.create({ data: { ...input, reference: formatTicketReference(period, counter.next), creatorId: user.id }, include: { cell: { include: { service: true } }, category: true, subcategory: true, grd: true, creator: safeUser } });
       await tx.ticketStatusHistory.create({ data: { ticketId: ticket.id, actorId: user.id, to: "OPEN" } });
       return ticket;
     });
@@ -208,28 +213,33 @@ export async function buildServer() {
     if (["RESOLVED", "CLOSED"].includes(current.status)) return reply.code(409).send({ error: "Un ticket résolu ou clôturé ne peut plus être modifié" });
     if (current.version !== input.version) return reply.code(409).send({ error: "Le ticket a été modifié. Rechargez la page." });
 
-    const [activeCell, activeCategory, validGrd] = await Promise.all([
+    const [activeCell, activeCategory, validSubcategory, validGrd] = await Promise.all([
       prisma.cell.findFirst({ where: { id: input.cellId, isActive: true, service: { isActive: true } } }),
       prisma.ticketCategory.findFirst({ where: { id: input.categoryId, isActive: true } }),
+      // La sous-catégorie doit appartenir à la catégorie ; désactivée depuis, elle reste acceptée si c'est déjà celle du ticket.
+      input.subcategoryId
+        ? prisma.ticketSubcategory.findFirst({ where: { id: input.subcategoryId, categoryId: input.categoryId, ...(input.subcategoryId === current.subcategoryId ? {} : { isActive: true }) } })
+        : Promise.resolve(true),
       // Un GRD désactivé depuis reste accepté s'il est déjà celui du ticket.
       prisma.grd.findFirst({ where: { id: input.grdId, ...(input.grdId === current.grdId ? {} : { isActive: true }) } }),
     ]);
     if (!activeCell) return reply.code(400).send({ error: "La cellule choisie est introuvable ou inactive" });
     if (!activeCategory) return reply.code(400).send({ error: "La catégorie choisie est introuvable ou inactive" });
+    if (!validSubcategory) return reply.code(400).send({ error: subcategoryError });
     if (!validGrd) return reply.code(400).send({ error: "Le GRD choisi est introuvable ou inactif" });
 
     const updated = await prisma.ticket.updateMany({
       where: { id, ...notDeleted, creatorId: user.id, status: { in: ["OPEN", "IN_PROGRESS", "WAITING"] }, version: input.version },
-      data: { title: input.title, description: input.description, cellId: input.cellId, categoryId: input.categoryId, grdId: input.grdId, pdlPce: input.pdlPce, haulogyTicketNumber: input.haulogyTicketNumber, version: { increment: 1 } },
+      data: { title: input.title, description: input.description, cellId: input.cellId, categoryId: input.categoryId, subcategoryId: input.subcategoryId, grdId: input.grdId, pdlPce: input.pdlPce, haulogyTicketNumber: input.haulogyTicketNumber, version: { increment: 1 } },
     });
     if (!updated.count) return reply.code(409).send({ error: "Le ticket a changé d’état ou a été modifié simultanément" });
-    return { ticket: await prisma.ticket.findUnique({ where: { id }, include: { cell: { include: { service: true } }, category: true, grd: true, creator: safeUser, assignee: safeUser } }) };
+    return { ticket: await prisma.ticket.findUnique({ where: { id }, include: { cell: { include: { service: true } }, category: true, subcategory: true, grd: true, creator: safeUser, assignee: safeUser } }) };
   });
 
   app.get("/api/v1/tickets/:id", { preHandler: requireUser }, async (request, reply) => {
     const { id } = z.object({ id: z.string() }).parse(request.params);
     if (!(await canAccessTicket(request, id))) return reply.code(404).send({ error: "Ticket introuvable" });
-    return { ticket: await prisma.ticket.findUnique({ where: { id }, include: { cell: { include: { service: true } }, category: true, grd: true, creator: safeUser, assignee: safeUser, statusHistory: { orderBy: { createdAt: "asc" }, include: { actor: safeUser } }, assignmentHistory: { orderBy: { createdAt: "asc" }, include: { actor: safeUser } }, comments: { orderBy: { createdAt: "asc" }, include: { author: safeUser } } } }) };
+    return { ticket: await prisma.ticket.findUnique({ where: { id }, include: { cell: { include: { service: true } }, category: true, subcategory: true, grd: true, creator: safeUser, assignee: safeUser, statusHistory: { orderBy: { createdAt: "asc" }, include: { actor: safeUser } }, assignmentHistory: { orderBy: { createdAt: "asc" }, include: { actor: safeUser } }, comments: { orderBy: { createdAt: "asc" }, include: { author: safeUser } } } }) };
   });
 
   app.post("/api/v1/tickets/:id/claim", { preHandler: requireRole("AGENT") }, async (request, reply) => {
@@ -335,7 +345,20 @@ export async function buildServer() {
     const input = UpdateGrdSchema.parse(request.body);
     return { grd: await prisma.grd.update({ where: { id }, data: input }) };
   });
-  app.get("/api/v1/ticket-categories", { preHandler: requireUser }, async (request) => ({ items: await prisma.ticketCategory.findMany({ where: request.authUser?.role === "ADMIN" ? {} : { isActive: true }, orderBy: { name: "asc" } }) }));
+  // Catégories avec leurs sous-catégories ; hors administrateur, seulement les éléments actifs.
+  app.get("/api/v1/ticket-categories", { preHandler: requireUser }, async (request) => {
+    const activeOnly = request.authUser?.role === "ADMIN" ? {} : { isActive: true };
+    return { items: await prisma.ticketCategory.findMany({ where: activeOnly, orderBy: { name: "asc" }, include: { subcategories: { where: activeOnly, orderBy: { name: "asc" } } } }) };
+  });
+  app.post("/api/v1/ticket-subcategories", { preHandler: requireRole("ADMIN") }, async (request, reply) => {
+    const input = CreateTicketSubcategorySchema.parse(request.body);
+    return reply.code(201).send({ subcategory: await prisma.ticketSubcategory.create({ data: input }) });
+  });
+  app.patch("/api/v1/ticket-subcategories/:id", { preHandler: requireRole("ADMIN") }, async (request) => {
+    const { id } = z.object({ id: z.string() }).parse(request.params);
+    const input = UpdateTicketSubcategorySchema.parse(request.body);
+    return { subcategory: await prisma.ticketSubcategory.update({ where: { id }, data: input }) };
+  });
   app.post("/api/v1/ticket-categories", { preHandler: requireRole("ADMIN") }, async (request, reply) => {
     const input = CreateTicketCategorySchema.parse(request.body);
     return reply.code(201).send({ category: await prisma.ticketCategory.create({ data: input }) });

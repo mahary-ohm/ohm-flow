@@ -18,11 +18,14 @@ export const TicketQuerySchema = z.object({
 });
 /** Texte facultatif : une valeur vide est enregistrée comme null. */
 const optionalReference = z.string().trim().max(50).nullish().transform((value) => value || null);
+/** Sous-catégorie facultative : une valeur vide (aucun choix) est enregistrée comme null. */
+const optionalSubcategory = z.string().nullish().transform((value) => value || null);
 export const CreateTicketSchema = z.object({
   title: z.string().trim().min(3).max(160),
   description: z.string().trim().min(10).max(10000),
   cellId: z.string().min(1),
   categoryId: z.string().min(1),
+  subcategoryId: optionalSubcategory,
   grdId: z.string().min(1, "Choisissez un GRD"),
   pdlPce: optionalReference,
   haulogyTicketNumber: optionalReference,
@@ -36,6 +39,7 @@ export const UpdateTicketSchema = z.object({
   description: z.string().trim().min(10).max(10000),
   cellId: z.string().min(1),
   categoryId: z.string().min(1),
+  subcategoryId: optionalSubcategory,
   grdId: z.string().min(1, "Choisissez un GRD"),
   pdlPce: optionalReference,
   haulogyTicketNumber: optionalReference,
@@ -51,6 +55,16 @@ export const UpdateGrdSchema = z.object({
   isActive: z.boolean().optional(),
 });
 export const UpdateTicketCategorySchema = z.object({
+  name: z.string().trim().min(2).max(80).optional(),
+  description: z.string().trim().max(500).nullable().optional(),
+  isActive: z.boolean().optional(),
+});
+export const CreateTicketSubcategorySchema = z.object({
+  name: z.string().trim().min(2).max(80),
+  description: z.string().trim().max(500).optional(),
+  categoryId: z.string().min(1, "Choisissez une catégorie"),
+});
+export const UpdateTicketSubcategorySchema = z.object({
   name: z.string().trim().min(2).max(80).optional(),
   description: z.string().trim().max(500).nullable().optional(),
   isActive: z.boolean().optional(),

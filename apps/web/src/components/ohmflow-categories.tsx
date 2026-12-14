@@ -3,6 +3,7 @@ import { useState, type KeyboardEvent } from "react";
 import { useReferenceList, type ReferenceItem } from "../hooks/use-reference-list";
 import type { ApiClient } from "../lib/api";
 import { Empty } from "./ohmflow-tickets";
+import { AdminTicketSubcategories } from "./ohmflow-subcategories";
 
 const messages = {
   loadError: "Chargement des catégories impossible",
@@ -17,7 +18,7 @@ const messages = {
 export function AdminTicketCategories({ api }: { api: ApiClient }) {
   const {
     items, name, setName, description, setDescription, error, success, busy,
-    create: createCategory, toggle: toggleCategory, update: updateCategory,
+    create: createCategory, toggle: toggleCategory, update: updateCategory, reload,
   } = useReferenceList(api, "/ticket-categories", messages);
   // Catégorie en cours de modification (une seule à la fois).
   const [editing, setEditing] = useState<{ item: ReferenceItem; name: string; description: string } | null>(null);
@@ -155,6 +156,7 @@ export function AdminTicketCategories({ api }: { api: ApiClient }) {
           </div>
         )}
       </section>
+      <AdminTicketSubcategories api={api} categories={items} reload={reload} />
     </>
   );
 }

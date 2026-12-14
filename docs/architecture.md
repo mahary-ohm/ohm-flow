@@ -8,7 +8,7 @@ La référence lisible est unique en base. Un compteur annuel verrouillé par up
 
 ## Modules
 
-- `apps/web`: Next.js App Router, expérience OhmFlow en français, responsive et appels HTTP avec cookies de session.
+- `apps/web`: Next.js App Router, expérience OhmFlow en français, responsive et appels HTTP avec cookies de session. Une seule page (`src/app/[[...slug]]/page.tsx`) dont l'écran et le ticket ouvert sont portés par l'adresse (table dans `src/lib/routes.ts`) : `/tickets`, `/tickets/nouveau`, `/tickets/<id>` (lien partageable d'un ticket), `/file-de-traitement`, `/admin/utilisateurs`, `/admin/services`, `/admin/categories`, `/admin/grd`, `/profil`. Une adresse inconnue ou non autorisée pour le rôle renvoie à la vue d'ensemble.
 - `apps/api`: Fastify, endpoints `/api/v1`, validation Zod, autorisation métier, Swagger sur `/docs`.
 - `packages/shared`: contrats Zod et types partagés.
 - PostgreSQL + Prisma: données et migrations.

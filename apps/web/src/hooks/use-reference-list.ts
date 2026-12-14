@@ -3,7 +3,14 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { errorMessage, type ApiClient } from "../lib/api";
 
-export type ReferenceItem = { id: string; name: string; description: string | null; isActive: boolean };
+export type ReferenceItem = {
+  id: string;
+  name: string;
+  description: string | null;
+  isActive: boolean;
+  /** Présent pour les catégories de tickets. */
+  subcategories?: { id: string; name: string; description: string | null; isActive: boolean }[];
+};
 
 export type ReferenceListMessages = {
   loadError: string;
@@ -96,5 +103,5 @@ export function useReferenceList(api: ApiClient, path: string, messages: Referen
     }
   }
 
-  return { items, name, setName, description, setDescription, error, success, busy, create, toggle, update };
+  return { items, reload: load, name, setName, description, setDescription, error, success, busy, create, toggle, update };
 }

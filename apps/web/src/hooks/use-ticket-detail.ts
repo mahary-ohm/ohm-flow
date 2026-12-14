@@ -12,6 +12,7 @@ const emptyEditForm: TicketEditForm = {
   description: "",
   cellId: "",
   categoryId: "",
+  subcategoryId: "",
   grdId: "",
   pdlPce: "",
   haulogyTicketNumber: "",
@@ -58,6 +59,7 @@ export function useTicketDetail(feedback: Feedback, options: TicketOptions, refr
       description: detail.description,
       cellId: detail.cellId,
       categoryId: detail.categoryId ?? "",
+      subcategoryId: detail.subcategoryId ?? "",
       grdId: detail.grdId ?? "",
       pdlPce: detail.pdlPce ?? "",
       haulogyTicketNumber: detail.haulogyTicketNumber ?? "",
@@ -159,7 +161,7 @@ export function useTicketDetail(feedback: Feedback, options: TicketOptions, refr
     return run(
       async () => {
         await api(`/tickets/${detail.id}`, { method: "DELETE" });
-        setDetail(null);
+        // Le ticket est fermé par la navigation vers la liste (l'adresse pilote le ticket affiché).
         await refreshLists();
       },
       "Suppression impossible",

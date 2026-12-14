@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ChangeStatusSchema, CreateGrdSchema, CreateTicketCategorySchema, CreateTicketSchema, TicketQuerySchema, UpdateTicketSchema } from "@ohmflow/shared";
+import { ChangeStatusSchema, CreateGrdSchema, CreateTicketCategorySchema, CreateTicketSchema, CreateTicketSubcategorySchema, TicketQuerySchema, UpdateTicketSchema } from "@ohmflow/shared";
 
 describe("validation des contrats de tickets", () => {
   it("refuse les tickets trop courts", () => {
@@ -20,6 +20,18 @@ describe("validation des contrats de tickets", () => {
     expect(parsed.pdlPce).toBeNull();
     expect(parsed.haulogyTicketNumber).toBe("HAU-123");
     expect(CreateTicketSchema.parse({ ...base, grdId: "grd-1" }).pdlPce).toBeNull();
+  });
+  it("accepte une sous-catégorie facultative, vide enregistrée comme null", () => {
+    const base = { title: "Demande valide", description: "Description suffisamment longue", cellId: "cell-1", categoryId: "category-1", grdId: "grd-1" };
+    expect(CreateTicketSchema.parse(base).subcategoryId).toBeNull();
+    expect(CreateTicketSchema.parse({ ...base, subcategoryId: "" }).subcategoryId).toBeNull();
+    expect(CreateTicketSchema.parse({ ...base, subcategoryId: "sub-1" }).subcategoryId).toBe("sub-1");
+    expect(UpdateTicketSchema.parse({ ...base, subcategoryId: "", version: 1 }).subcategoryId).toBeNull();
+  });
+  it("exige une catégorie et un nom valide pour une sous-catégorie", () => {
+    expect(CreateTicketSubcategorySchema.safeParse({ name: "Résiliation" }).success).toBe(false);
+    expect(CreateTicketSubcategorySchema.safeParse({ name: "R", categoryId: "category-1" }).success).toBe(false);
+    expect(CreateTicketSubcategorySchema.safeParse({ name: "Résiliation", categoryId: "category-1" }).success).toBe(true);
   });
   it("valide le nom de GRD administrateur", () => {
     expect(CreateGrdSchema.safeParse({ name: "E" }).success).toBe(false);

@@ -127,6 +127,8 @@ Les listes paginées renvoient :
 | GET | `/api/v1/ticket-categories` | Connecté | Lister les catégories |
 | POST | `/api/v1/ticket-categories` | ADMIN | Créer une catégorie |
 | PATCH | `/api/v1/ticket-categories/:id` | ADMIN | Modifier une catégorie |
+| POST | `/api/v1/ticket-subcategories` | ADMIN | Créer une sous-catégorie |
+| PATCH | `/api/v1/ticket-subcategories/:id` | ADMIN | Modifier une sous-catégorie |
 | GET | `/api/v1/users` | ADMIN | Lister les utilisateurs |
 | POST | `/api/v1/users` | ADMIN | Créer un utilisateur |
 | PATCH | `/api/v1/users/:id` | ADMIN | Modifier un utilisateur |
@@ -287,6 +289,7 @@ curl -b cookies.txt "http://localhost:4000/api/v1/tickets?q=TCK-20261214&status=
 | `description` | string | oui | 10 à 10 000 caractères |
 | `cellId` | string | oui | Cellule active d'un service actif |
 | `categoryId` | string | oui | Catégorie active |
+| `subcategoryId` | string \| null | non | Sous-catégorie active de cette catégorie ; vide = aucune |
 | `grdId` | string | oui | GRD actif |
 | `pdlPce` | string \| null | non | ≤ 50 caractères, une chaîne vide est enregistrée comme `null` |
 | `haulogyTicketNumber` | string \| null | non | ≤ 50 caractères, une chaîne vide est enregistrée comme `null` |
@@ -336,6 +339,7 @@ curl -b cookies.txt "http://localhost:4000/api/v1/tickets?q=TCK-20261214&status=
 | `description` | string | 10 à 10 000 caractères |
 | `cellId` | string | Cellule active d'un service actif |
 | `categoryId` | string | Catégorie active |
+| `subcategoryId` | string \| null | Sous-catégorie de cette catégorie, ou vide / `null` pour aucune |
 | `grdId` | string | GRD actif, **ou** GRD actuel du ticket même s'il a été désactivé depuis |
 | `pdlPce` | string \| null | ≤ 50 caractères |
 | `haulogyTicketNumber` | string \| null | ≤ 50 caractères |
@@ -544,7 +548,7 @@ Règle commune : pour les rôles autres que `ADMIN`, les listes ne renvoient que
 
 #### `GET /api/v1/ticket-categories`
 
-**Accès** : Connecté. **Réponse 200** : `{ "items": [ TicketCategory ] }`, triées par nom.
+**Accès** : Connecté. **Réponse 200** : `{ "items": [ TicketCategory + subcategories ] }`, triées par nom. Chaque catégorie contient `subcategories` (triées par nom). Hors `ADMIN`, seules les catégories et sous-catégories actives sont renvoyées.
 
 #### `POST /api/v1/ticket-categories`
 
@@ -557,6 +561,22 @@ Règle commune : pour les rôles autres que `ADMIN`, les listes ne renvoient que
 **Accès** : `ADMIN`. Champs facultatifs : `name`, `description` (string \| null), `isActive`.
 
 **Réponse 200** : `{ "category": TicketCategory }`.
+
+### Sous-catégories de ticket
+
+Une sous-catégorie appartient à une catégorie. Elle est facultative sur un ticket (`subcategoryId`) ; si elle est fournie à la création ou à la modification, elle doit appartenir à la `categoryId` du ticket et être active (une sous-catégorie désactivée reste acceptée à la modification si c'est déjà celle du ticket). Sinon : `400`.
+
+#### `POST /api/v1/ticket-subcategories`
+
+**Accès** : `ADMIN`. Corps : `categoryId` (obligatoire), `name` (2 à 80 caractères, unique dans la catégorie), `description` (≤ 500, facultative).
+
+**Réponse 201** : `{ "subcategory": TicketSubcategory }`. **Erreurs** : `400` catégorie inconnue, `409` nom déjà utilisé dans cette catégorie.
+
+#### `PATCH /api/v1/ticket-subcategories/:id`
+
+**Accès** : `ADMIN`. Champs facultatifs : `name`, `description` (string \| null), `isActive`.
+
+**Réponse 200** : `{ "subcategory": TicketSubcategory }`.
 
 ---
 

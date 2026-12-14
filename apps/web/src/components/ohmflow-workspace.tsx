@@ -6,7 +6,7 @@ import { z } from "zod";
 import { ArrowLeft, ArrowRight, FilePlus2, MoreHorizontal, Plus, type LucideIcon } from "lucide-react";
 import { CreateTicketSchema, type Role, type TicketStatus } from "@ohmflow/shared";
 import { AdminGrds, AdminServices, AdminTicketCategories, AdminUsers, DetailValue, Pagination, TicketFilters, TicketTable } from "./ohmflow-admin";
-import type { Metrics, Ticket, TicketDetail, User, View } from "./ohmflow-types";
+import type { CategoryOption, Metrics, Ticket, TicketDetail, User, View } from "./ohmflow-types";
 
 export type WorkspaceViewsProps = {
   api: <T>(path: string, init?: RequestInit) => Promise<T>;
@@ -29,7 +29,7 @@ export type WorkspaceViewsProps = {
   ticketForm: UseFormReturn<z.input<typeof CreateTicketSchema>, unknown, z.output<typeof CreateTicketSchema>>;
   createTicket: (values: z.output<typeof CreateTicketSchema>) => void | Promise<void>;
   busy: boolean;
-  ticketCategories: { id: string; name: string; description?: string | null }[];
+  ticketCategories: CategoryOption[];
   ticketCells: { id: string; name: string; service: { name: string } }[];
   ticketGrds: { id: string; name: string }[];
   userName: string;
@@ -48,6 +48,13 @@ export function WorkspaceViews(props: WorkspaceViewsProps) {
     openTicket, ticketForm, createTicket, busy, ticketCategories, ticketCells,
     ticketGrds, userName, metricCards, roleNames, initials, labels, Status, Empty,
   } = props;
+
+  // Sous-catégories actives de la catégorie choisie dans le formulaire de création.
+  const selectedCategoryId = ticketForm.watch("categoryId");
+  const subcategoryOptions =
+    ticketCategories
+      .find((category) => category.id === selectedCategoryId)
+      ?.subcategories.filter((subcategory) => subcategory.isActive) ?? [];
 
   return (
     <>{!detail && view === "dashboard" && (
@@ -304,7 +311,10 @@ export function WorkspaceViews(props: WorkspaceViewsProps) {
                         className="control"
                         required
                         defaultValue=""
-                        {...ticketForm.register("categoryId")}
+                        {...ticketForm.register("categoryId", {
+                          // Les sous-catégories dépendent de la catégorie : on efface le choix précédent.
+                          onChange: () => ticketForm.setValue("subcategoryId", ""),
+                        })}
                       >
                         <option value="" disabled>
                           Choisir une catégorie
@@ -325,6 +335,29 @@ export function WorkspaceViews(props: WorkspaceViewsProps) {
                           Aucune catégorie active. Contactez un administrateur.
                         </span>
                       )}
+                    </div>
+                    <div className="field">
+                      <label htmlFor="ticket-subcategory">Sous-catégorie (facultative)</label>
+                      <select
+                        id="ticket-subcategory"
+                        className="control"
+                        defaultValue=""
+                        disabled={!subcategoryOptions.length}
+                        {...ticketForm.register("subcategoryId")}
+                      >
+                        <option value="">
+                          {!selectedCategoryId
+                            ? "Choisissez d’abord une catégorie"
+                            : subcategoryOptions.length
+                              ? "Aucune sous-catégorie"
+                              : "Pas de sous-catégorie pour cette catégorie"}
+                        </option>
+                        {subcategoryOptions.map((subcategory) => (
+                          <option key={subcategory.id} value={subcategory.id}>
+                            {subcategory.name}
+                          </option>
+                        ))}
+                      </select>
                     </div>
                     <div className="field">
                       <label htmlFor="ticket-cell">Cellule concernée</label>

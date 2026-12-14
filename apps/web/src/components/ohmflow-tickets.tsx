@@ -82,7 +82,10 @@ export function TicketTable({
                   {ticket.title}
                 </div>
               </td>
-              <td>{ticket.category?.name ?? "—"}</td>
+              <td>
+                {ticket.category?.name ?? "—"}
+                {ticket.subcategory && <span className="muted"> › {ticket.subcategory.name}</span>}
+              </td>
               <td>
                 {ticket.cell.name}
                 <div className="activity-meta">{ticket.cell.service.name}</div>
