@@ -56,6 +56,8 @@ Un ticket est visible :
 
 Un ticket hors du périmètre répond **404** (et non 403) pour ne pas révéler son existence.
 
+Un ticket supprimé logiquement par un administrateur (`deletedAt` renseigné) n'est visible par personne, administrateurs compris (voir [`DELETE /api/v1/tickets/:id`](#delete-apiv1ticketsid)).
+
 ### Format des erreurs
 
 Toutes les erreurs ont la forme :
@@ -110,6 +112,7 @@ Les listes paginées renvoient :
 | POST | `/api/v1/tickets/:id/claim` | AGENT | Prendre en charge |
 | PATCH | `/api/v1/tickets/:id/assignment` | ADMIN | Affecter ou désaffecter |
 | PATCH | `/api/v1/tickets/:id/status` | ADMIN, AGENT | Changer le statut |
+| DELETE | `/api/v1/tickets/:id` | ADMIN | Supprimer logiquement (conservé en base) |
 | GET | `/api/v1/tickets/:id/comments` | Connecté (périmètre) | Lister les commentaires |
 | POST | `/api/v1/tickets/:id/comments` | Connecté (périmètre) | Commenter |
 | GET | `/api/v1/services` | Connecté | Lister les services et leurs cellules |
@@ -269,7 +272,7 @@ Les tickets sont triés par `updatedAt` décroissant.
 **Réponse 200** : liste paginée de [`TicketListItem`](#ticketlistitem).
 
 ```bash
-curl -b cookies.txt "http://localhost:4000/api/v1/tickets?q=TCK-2026&status=OPEN&page=1&pageSize=20"
+curl -b cookies.txt "http://localhost:4000/api/v1/tickets?q=TCK-20261214&status=OPEN&page=1&pageSize=20"
 ```
 
 ### `POST /api/v1/tickets`
@@ -301,7 +304,7 @@ curl -b cookies.txt "http://localhost:4000/api/v1/tickets?q=TCK-2026&status=OPEN
 ```
 
 **Effets**
-- Génère une référence unique `TCK-<année>-<numéro sur 5 chiffres>` (ex. `TCK-2026-00042`).
+- Génère une référence unique `TCK-<AAAAMMJJ>-<numéro sur 5 chiffres>` (ex. `TCK-20261214-00003`). Le numéro repart de 00001 chaque jour (date locale du serveur). Les tickets créés avant ce format gardent leur référence `TCK-<année>-<numéro>`.
 - Statut initial `OPEN`, créateur = utilisateur courant, `version = 1`.
 - Ajoute une entrée d'historique de statut (`→ OPEN`).
 
@@ -408,6 +411,16 @@ Prend en charge un ticket de façon atomique : `assigneeId` devient l'agent cour
 - `403` : agent qui n'est pas affecté au ticket.
 - `404` : ticket introuvable ou hors périmètre.
 - `409` : transition interdite (`Transition X vers Y interdite`), clôture sans commentaire préalable, version obsolète ou modification simultanée.
+
+### `DELETE /api/v1/tickets/:id`
+
+**Accès** : ADMIN
+
+Suppression **logique** : le ticket reçoit `deletedAt` (date) et `deletedById` (administrateur), mais reste en base avec son historique et ses commentaires. Il disparaît ensuite pour tous les rôles : listes, tableau de bord, détail et toutes les actions répondent `404`. Aucun endpoint ne permet de le restaurer ; il faut remettre `deletedAt` à `NULL` directement en base.
+
+**Réponse 204** : aucun contenu.
+
+**Erreurs** : `404` `Ticket introuvable` (inexistant ou déjà supprimé).
 
 ---
 
@@ -661,7 +674,7 @@ Les dates sont au format ISO 8601 et les identifiants sont des `cuid`.
 ```json
 {
   "id": "…",
-  "reference": "TCK-2026-00042",
+  "reference": "TCK-20261214-00003",
   "title": "…",
   "description": "…",
   "status": "OPEN | IN_PROGRESS | WAITING | RESOLVED | CLOSED",

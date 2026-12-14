@@ -26,8 +26,15 @@ describe("périmètre de visibilité des tickets", () => {
     expect(ticketVisibilityScope(agent).OR).toContainEqual({ creatorId: "agent-1" });
   });
 
-  it("ne restreint pas l'administrateur", () => {
-    expect(ticketVisibilityScope(admin)).toEqual({});
+  it("ne restreint l'administrateur qu'aux tickets non supprimés", () => {
+    expect(ticketVisibilityScope(admin)).toEqual({ deletedAt: null });
+  });
+
+  it("masque les tickets supprimés pour tous les rôles, même avec des filtres", () => {
+    for (const someone of [user, agent, admin]) {
+      expect(ticketVisibilityScope(someone)).toMatchObject({ deletedAt: null });
+      expect(buildTicketListWhere(someone, { q: "TCK", status: "OPEN" }).AND).toContainEqual(expect.objectContaining({ deletedAt: null }));
+    }
   });
 });
 

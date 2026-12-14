@@ -12,7 +12,8 @@ import { z, ZodError } from "zod";
 import { Prisma } from "@prisma/client";
 import { ChangeStatusSchema, CommentSchema, CreateGrdSchema, UpdateGrdSchema, CreateTicketCategorySchema, CreateTicketSchema, TicketQuerySchema, UpdateTicketCategorySchema, UpdateTicketSchema, statusTransitions, type Role } from "@ohmflow/shared";
 import { prisma } from "./db.js";
-import { buildTicketListWhere, ticketVisibilityScope } from "./ticket-scope.js";
+import { buildTicketListWhere, notDeleted, ticketVisibilityScope } from "./ticket-scope.js";
+import { formatTicketReference, referencePeriod } from "./ticket-reference.js";
 
 declare module "@fastify/session" {
   interface FastifySessionObject {
@@ -125,7 +126,7 @@ export async function buildServer() {
   const canAccessTicket = async (request: FastifyRequest, ticketId: string) => {
     const user = request.authUser;
     if (!user) return false;
-    const ticket = await prisma.ticket.findUnique({ where: { id: ticketId }, select: { cellId: true, creatorId: true, assigneeId: true } });
+    const ticket = await prisma.ticket.findFirst({ where: { id: ticketId, ...notDeleted }, select: { cellId: true, creatorId: true, assigneeId: true } });
     if (!ticket) return false;
     if (user.role === "ADMIN") return true;
     if (user.role === "USER") return user.cellId === ticket.cellId || ticket.creatorId === user.id;
@@ -188,9 +189,9 @@ export async function buildServer() {
     const activeGrd = await prisma.grd.findFirst({ where: { id: input.grdId, isActive: true } });
     if (!activeGrd) return reply.code(400).send({ error: "Le GRD choisi est introuvable ou inactif" });
     const created = await prisma.$transaction(async (tx) => {
-      const year = new Date().getFullYear();
-      const counter = await tx.ticketReferenceCounter.upsert({ where: { year }, create: { year, next: 1 }, update: { next: { increment: 1 } } });
-      const ticket = await tx.ticket.create({ data: { ...input, reference: `TCK-${year}-${String(counter.next).padStart(5, "0")}`, creatorId: user.id }, include: { cell: { include: { service: true } }, category: true, grd: true, creator: safeUser } });
+      const period = referencePeriod(new Date());
+      const counter = await tx.ticketReferenceCounter.upsert({ where: { period }, create: { period, next: 1 }, update: { next: { increment: 1 } } });
+      const ticket = await tx.ticket.create({ data: { ...input, reference: formatTicketReference(period, counter.next), creatorId: user.id }, include: { cell: { include: { service: true } }, category: true, grd: true, creator: safeUser } });
       await tx.ticketStatusHistory.create({ data: { ticketId: ticket.id, actorId: user.id, to: "OPEN" } });
       return ticket;
     });
@@ -202,7 +203,7 @@ export async function buildServer() {
     const { id } = z.object({ id: z.string() }).parse(request.params);
     const input = UpdateTicketSchema.parse(request.body);
     const user = request.authUser!;
-    const current = await prisma.ticket.findUnique({ where: { id } });
+    const current = await prisma.ticket.findFirst({ where: { id, ...notDeleted } });
     if (!current || current.creatorId !== user.id) return reply.code(404).send({ error: "Ticket introuvable" });
     if (["RESOLVED", "CLOSED"].includes(current.status)) return reply.code(409).send({ error: "Un ticket résolu ou clôturé ne peut plus être modifié" });
     if (current.version !== input.version) return reply.code(409).send({ error: "Le ticket a été modifié. Rechargez la page." });
@@ -218,7 +219,7 @@ export async function buildServer() {
     if (!validGrd) return reply.code(400).send({ error: "Le GRD choisi est introuvable ou inactif" });
 
     const updated = await prisma.ticket.updateMany({
-      where: { id, creatorId: user.id, status: { in: ["OPEN", "IN_PROGRESS", "WAITING"] }, version: input.version },
+      where: { id, ...notDeleted, creatorId: user.id, status: { in: ["OPEN", "IN_PROGRESS", "WAITING"] }, version: input.version },
       data: { title: input.title, description: input.description, cellId: input.cellId, categoryId: input.categoryId, grdId: input.grdId, pdlPce: input.pdlPce, haulogyTicketNumber: input.haulogyTicketNumber, version: { increment: 1 } },
     });
     if (!updated.count) return reply.code(409).send({ error: "Le ticket a changé d’état ou a été modifié simultanément" });
@@ -235,11 +236,11 @@ export async function buildServer() {
     const { id } = z.object({ id: z.string() }).parse(request.params);
     const user = request.authUser!;
     const result = await prisma.$transaction(async (tx) => {
-      const ticket = await tx.ticket.findFirst({ where: { id, cell: { agents: { some: { agentId: user.id } } } } });
+      const ticket = await tx.ticket.findFirst({ where: { id, ...notDeleted, cell: { agents: { some: { agentId: user.id } } } } });
       if (!ticket) return { error: "Ticket introuvable", status: 404 } as const;
       if (ticket.assigneeId) return { error: "Ce ticket est deja attribue", status: 409 } as const;
       if (ticket.status !== "OPEN") return { error: "Seuls les tickets ouverts peuvent etre pris en charge", status: 409 } as const;
-      const updated = await tx.ticket.updateMany({ where: { id, assigneeId: null, version: ticket.version }, data: { assigneeId: user.id, status: "IN_PROGRESS", version: { increment: 1 } } });
+      const updated = await tx.ticket.updateMany({ where: { id, ...notDeleted, assigneeId: null, version: ticket.version }, data: { assigneeId: user.id, status: "IN_PROGRESS", version: { increment: 1 } } });
       if (!updated.count) return { error: "Le ticket vient d'etre pris en charge", status: 409 } as const;
       await tx.ticketAssignmentHistory.create({ data: { ticketId: id, actorId: user.id, toId: user.id } });
       await tx.ticketStatusHistory.create({ data: { ticketId: id, actorId: user.id, from: ticket.status, to: "IN_PROGRESS" } });
@@ -254,14 +255,14 @@ export async function buildServer() {
     const input = z.object({ agentId: z.string().nullable(), version: z.number().int().positive() }).parse(request.body);
     const actor = request.authUser!;
     const result = await prisma.$transaction(async (tx) => {
-      const ticket = await tx.ticket.findUnique({ where: { id } });
+      const ticket = await tx.ticket.findFirst({ where: { id, ...notDeleted } });
       if (!ticket) return { error: "Ticket introuvable", status: 404 } as const;
       if (ticket.version !== input.version) return { error: "Le ticket a ete modifie. Rechargez la page.", status: 409 } as const;
       if (input.agentId) {
         const eligible = await tx.agentCell.findFirst({ where: { agentId: input.agentId, cellId: ticket.cellId, agent: { role: "AGENT", isActive: true } } });
         if (!eligible) return { error: "Cet agent n'est pas actif ou autorise pour cette cellule", status: 400 } as const;
       }
-      const changed = await tx.ticket.updateMany({ where: { id, version: input.version }, data: { assigneeId: input.agentId, ...(input.agentId && ticket.status === "OPEN" ? { status: "IN_PROGRESS" as const } : {}), version: { increment: 1 } } });
+      const changed = await tx.ticket.updateMany({ where: { id, ...notDeleted, version: input.version }, data: { assigneeId: input.agentId, ...(input.agentId && ticket.status === "OPEN" ? { status: "IN_PROGRESS" as const } : {}), version: { increment: 1 } } });
       if (!changed.count) return { error: "Le ticket a ete modifie simultanement", status: 409 } as const;
       await tx.ticketAssignmentHistory.create({ data: { ticketId: id, actorId: actor.id, fromId: ticket.assigneeId, toId: input.agentId } });
       if (input.agentId && ticket.status === "OPEN") await tx.ticketStatusHistory.create({ data: { ticketId: id, actorId: actor.id, from: ticket.status, to: "IN_PROGRESS", comment: "Affectation par un administrateur" } });
@@ -277,7 +278,7 @@ export async function buildServer() {
     const user = request.authUser!;
     if (!(await canAccessTicket(request, id))) return reply.code(404).send({ error: "Ticket introuvable" });
     const result = await prisma.$transaction(async (tx) => {
-      const ticket = await tx.ticket.findUnique({ where: { id } });
+      const ticket = await tx.ticket.findFirst({ where: { id, ...notDeleted } });
       if (!ticket) return { error: "Ticket introuvable", status: 404 } as const;
       if (ticket.version !== input.version) return { error: "Le ticket a ete modifie. Rechargez la page.", status: 409 } as const;
       if (user.role === "AGENT" && ticket.assigneeId !== user.id) return { error: "Seul l'agent responsable peut modifier le statut", status: 403 } as const;
@@ -288,13 +289,21 @@ export async function buildServer() {
         const closingComment = await tx.ticketComment.findFirst({ where: { ticketId: id, authorId: user.id, ...(lastStatusChange ? { createdAt: { gt: lastStatusChange.createdAt } } : {}) }, select: { id: true } });
         if (!closingComment) return { error: "Ajoutez un commentaire avant de clôturer le ticket", status: 409 } as const;
       }
-      const changed = await tx.ticket.updateMany({ where: { id, version: input.version }, data: { status: input.status, resolvedAt: input.status === "RESOLVED" ? new Date() : input.status === "CLOSED" ? ticket.resolvedAt : null, version: { increment: 1 } } });
+      const changed = await tx.ticket.updateMany({ where: { id, ...notDeleted, version: input.version }, data: { status: input.status, resolvedAt: input.status === "RESOLVED" ? new Date() : input.status === "CLOSED" ? ticket.resolvedAt : null, version: { increment: 1 } } });
       if (!changed.count) return { error: "Le ticket a ete modifie simultanement", status: 409 } as const;
       await tx.ticketStatusHistory.create({ data: { ticketId: id, actorId: user.id, from: ticket.status, to: input.status, comment: input.comment } });
       return { ticket: await tx.ticket.findUnique({ where: { id } }) } as const;
     });
     if ("error" in result) return reply.code(result.status ?? 500).send({ error: result.error });
     return { ticket: result.ticket };
+  });
+
+  // Suppression logique : le ticket et son historique restent en base, mais il disparaît de tous les affichages.
+  app.delete("/api/v1/tickets/:id", { preHandler: requireRole("ADMIN") }, async (request, reply) => {
+    const { id } = z.object({ id: z.string() }).parse(request.params);
+    const deleted = await prisma.ticket.updateMany({ where: { id, ...notDeleted }, data: { deletedAt: new Date(), deletedById: request.authUser!.id, version: { increment: 1 } } });
+    if (!deleted.count) return reply.code(404).send({ error: "Ticket introuvable" });
+    return reply.code(204).send();
   });
 
   app.get("/api/v1/tickets/:id/comments", { preHandler: requireUser }, async (request, reply) => {

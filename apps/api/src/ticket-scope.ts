@@ -3,11 +3,14 @@ import type { Role, TicketStatus } from "@ohmflow/shared";
 
 type ScopeUser = { id: string; role: Role; cellId: string | null };
 
-/** Tickets visibles par l'utilisateur selon son rôle. */
+/** Exclut les tickets supprimés logiquement par un administrateur (conservés en base). */
+export const notDeleted = { deletedAt: null } as const satisfies Prisma.TicketWhereInput;
+
+/** Tickets visibles par l'utilisateur selon son rôle. Les tickets supprimés ne sont visibles par personne. */
 export function ticketVisibilityScope(user: ScopeUser): Prisma.TicketWhereInput {
-  if (user.role === "ADMIN") return {};
-  if (user.role === "USER") return { OR: [{ cellId: user.cellId ?? "" }, { creatorId: user.id }] };
-  return { OR: [{ cell: { agents: { some: { agentId: user.id } } } }, { assigneeId: user.id }, { creatorId: user.id }] };
+  if (user.role === "ADMIN") return { ...notDeleted };
+  if (user.role === "USER") return { ...notDeleted, OR: [{ cellId: user.cellId ?? "" }, { creatorId: user.id }] };
+  return { ...notDeleted, OR: [{ cell: { agents: { some: { agentId: user.id } } } }, { assigneeId: user.id }, { creatorId: user.id }] };
 }
 
 /**

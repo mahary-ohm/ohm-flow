@@ -1,9 +1,10 @@
 "use client";
 
-import { type Dispatch, type FormEvent, type ReactElement, type SetStateAction } from "react";
-import { ArrowLeft, Check, Clock3, MessageSquareText, Pencil, Settings2 } from "lucide-react";
+import { useState, type Dispatch, type FormEvent, type ReactElement, type SetStateAction } from "react";
+import { ArrowLeft, Check, Clock3, MessageSquareText, Pencil, Settings2, Trash2 } from "lucide-react";
 import { statusTransitions, type TicketStatus } from "@ohmflow/shared";
 import { DetailValue } from "./ohmflow-admin";
+import { ConfirmDialog } from "./ohmflow-confirm-dialog";
 import type { TicketDetail, TicketEditForm, User, View } from "./ohmflow-types";
 
 export type { TicketEditForm };
@@ -40,6 +41,7 @@ export type TicketDetailViewProps = {
   setSelectedAgent: (value: string) => void;
   assignTicket: () => void | Promise<void>;
   changeStatus: (status: TicketStatus) => void | Promise<void>;
+  deleteTicket: () => Promise<boolean>;
   dateShort: (value: string) => string;
 };
 
@@ -50,8 +52,16 @@ export function TicketDetailView(props: TicketDetailViewProps) {
     setTicketEditForm, ticketCells, ticketCategories, ticketGrds, saveTicketEdit,
     beginTicketEdit, claimTicket, setDetail, setView, busy, comment,
     setComment, addComment, agentsLoading, eligibleAgents, agentsLoadError,
-    selectedAgent, setSelectedAgent, assignTicket, changeStatus, dateShort,
+    selectedAgent, setSelectedAgent, assignTicket, changeStatus, deleteTicket, dateShort,
   } = props;
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+
+  async function confirmDelete() {
+    const deleted = await deleteTicket();
+    setConfirmDeleteOpen(false);
+    // Le résultat est notifié par un toast ; en cas de succès, retour à la liste des tickets.
+    if (deleted) setView("tickets");
+  }
 
   return (
     <>
@@ -96,6 +106,16 @@ export function TicketDetailView(props: TicketDetailViewProps) {
                     >
                       <Check />
                       Prendre en charge
+                    </button>
+                  )}
+                  {user.role === "ADMIN" && (
+                    <button
+                      className="button button-danger"
+                      disabled={busy}
+                      onClick={() => setConfirmDeleteOpen(true)}
+                    >
+                      <Trash2 />
+                      Supprimer
                     </button>
                   )}
                 </div>
@@ -512,6 +532,25 @@ export function TicketDetailView(props: TicketDetailViewProps) {
                   </section>
                 </aside>
               </div>
+              {user.role === "ADMIN" && (
+                <ConfirmDialog
+                  open={confirmDeleteOpen}
+                  title="Supprimer ce ticket ?"
+                  confirmLabel="Supprimer le ticket"
+                  busyLabel="Suppression…"
+                  busy={busy}
+                  onConfirm={() => void confirmDelete()}
+                  onCancel={() => setConfirmDeleteOpen(false)}
+                >
+                  <p>
+                    <strong>{detail.reference}</strong> · {detail.title}
+                  </p>
+                  <p>
+                    Le ticket ne sera plus affiché pour personne. Il reste conservé en base avec son
+                    historique et ses commentaires.
+                  </p>
+                </ConfirmDialog>
+              )}
             </>
           )}
 

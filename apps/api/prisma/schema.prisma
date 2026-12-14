@@ -35,6 +35,7 @@ model User {
   agentCells          AgentCell[]
   createdTickets      Ticket[]                 @relation("TicketCreator")
   assignedTickets     Ticket[]                 @relation("TicketAssignee")
+  deletedTickets      Ticket[]                 @relation("TicketDeleter")
   statusChanges       TicketStatusHistory[]
   assignments         TicketAssignmentHistory[]
   comments            TicketComment[]
@@ -128,6 +129,10 @@ model Ticket {
   assigneeId      String?
   assignee        User?       @relation("TicketAssignee", fields: [assigneeId], references: [id], onDelete: Restrict)
   resolvedAt      DateTime?
+  /// Suppression logique par un administrateur : le ticket reste en base mais n'est plus affiché.
+  deletedAt       DateTime?
+  deletedById     String?
+  deletedBy       User?       @relation("TicketDeleter", fields: [deletedById], references: [id], onDelete: Restrict)
   version         Int         @default(1)
   statusHistory   TicketStatusHistory[]
   assignmentHistory TicketAssignmentHistory[]
@@ -141,9 +146,11 @@ model Ticket {
   @@index([grdId])
 }
 
+/// Compteur de références de tickets, remis à zéro chaque jour.
 model TicketReferenceCounter {
-  year Int @id
-  next Int @default(0)
+  /// Jour au format AAAAMMJJ (ex. 20261214). Les anciennes lignes portent une année (ex. 2026).
+  period Int @id
+  next   Int @default(0)
 }
 
 model TicketStatusHistory {

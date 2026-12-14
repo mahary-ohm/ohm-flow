@@ -12,7 +12,9 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`${API}/api/v1${path}`, {
     ...init,
     credentials: "include",
-    headers: { "Content-Type": "application/json", ...init?.headers },
+    // Content-Type JSON seulement avec un corps : Fastify rejette un corps vide déclaré en JSON
+    // (DELETE, POST /claim, POST /auth/logout).
+    headers: { ...(init?.body !== undefined ? { "Content-Type": "application/json" } : {}), ...init?.headers },
   });
   if (!response.ok) {
     const body = (await response.json().catch(() => null)) as { error?: string } | null;

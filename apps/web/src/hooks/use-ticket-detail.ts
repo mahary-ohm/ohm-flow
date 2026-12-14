@@ -150,6 +150,24 @@ export function useTicketDetail(feedback: Feedback, options: TicketOptions, refr
     );
   }
 
+  /**
+   * Suppression logique (administrateur) : le ticket est masqué partout mais conservé en base.
+   * La confirmation est demandée par la vue ; renvoie false si la suppression a échoué.
+   */
+  async function deleteTicket() {
+    if (!detail) return false;
+    return run(
+      async () => {
+        await api(`/tickets/${detail.id}`, { method: "DELETE" });
+        setDetail(null);
+        await refreshLists();
+      },
+      "Suppression impossible",
+      `Le ticket ${detail.reference} a été supprimé.`,
+      { toast: true },
+    );
+  }
+
   /** Le créateur peut modifier son ticket tant qu'il n'est ni résolu ni clôturé. */
   const canEdit = (userId: string) =>
     Boolean(detail && detail.creator.id === userId && EDITABLE_STATUSES.includes(detail.status));
@@ -174,5 +192,6 @@ export function useTicketDetail(feedback: Feedback, options: TicketOptions, refr
     selectedAgent,
     setSelectedAgent,
     assignTicket,
+    deleteTicket,
   };
 }

@@ -161,6 +161,7 @@ export default function Home() {
             selectedAgent={ticket.selectedAgent}
             setSelectedAgent={ticket.setSelectedAgent}
             assignTicket={ticket.assignTicket}
+            deleteTicket={ticket.deleteTicket}
             {...{ labels, Status, dateShort }}
           />
         )}
