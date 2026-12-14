@@ -115,6 +115,8 @@ Les listes paginées renvoient :
 | DELETE | `/api/v1/tickets/:id` | ADMIN | Supprimer logiquement (conservé en base) |
 | GET | `/api/v1/tickets/:id/comments` | Connecté (périmètre) | Lister les commentaires |
 | POST | `/api/v1/tickets/:id/comments` | Connecté (périmètre) | Commenter |
+| POST | `/api/v1/tickets/:id/attachments` | Connecté (périmètre) | Joindre un ou plusieurs fichiers |
+| GET | `/api/v1/tickets/:id/attachments/:attachmentId` | Connecté (périmètre) | Télécharger une pièce jointe |
 | GET | `/api/v1/services` | Connecté | Lister les services et leurs cellules |
 | POST | `/api/v1/services` | ADMIN | Créer un service |
 | PATCH | `/api/v1/services/:id` | ADMIN | Modifier un service |
@@ -427,6 +429,32 @@ Suppression **logique** : le ticket reçoit `deletedAt` (date) et `deletedById` 
 **Réponse 204** : aucun contenu.
 
 **Erreurs** : `404` `Ticket introuvable` (inexistant ou déjà supprimé).
+
+---
+
+## Pièces jointes
+
+Les fichiers sont stockés sur le disque du serveur, dans `UPLOAD_DIR` (par défaut `uploads/` dans le dossier de lancement de l'API), sous un nom aléatoire ; la base conserve le nom d'origine, le type, la taille, l'auteur et la date. Le détail d'un ticket (`GET /api/v1/tickets/:id`) contient `attachments` : `[{ id, fileName, mimeType, size, createdAt, uploader }]`.
+
+Règles (partagées avec l'interface, `packages/shared`) : 10 fichiers maximum par envoi, 10 Mo maximum par fichier, fichier non vide, extensions `pdf, png, jpg, jpeg, gif, webp, doc, docx, xls, xlsx, ppt, pptx, odt, ods, odp, txt, csv, zip, eml, msg`.
+
+### `POST /api/v1/tickets/:id/attachments`
+
+**Accès** : ticket dans le périmètre ; un `USER` uniquement sur les tickets qu'il a créés (comme les commentaires).
+
+**Corps** : `multipart/form-data`, un ou plusieurs champs `files`. L'envoi est tout ou rien : si un fichier est refusé, aucun n'est enregistré.
+
+**Réponse 201** : `{ "attachments": [ TicketAttachment ] }`.
+
+**Erreurs** : `400` type non autorisé, fichier vide, aucun fichier ou requête non multipart ; `403` utilisateur non créateur ; `404` ticket introuvable ; `413` fichier de plus de 10 Mo ou plus de 10 fichiers.
+
+### `GET /api/v1/tickets/:id/attachments/:attachmentId`
+
+**Accès** : ticket dans le périmètre.
+
+**Réponse 200** : le fichier, toujours servi en téléchargement (`Content-Disposition: attachment`, nom d'origine encodé en UTF-8) et jamais affiché dans la page.
+
+**Erreurs** : `404` ticket, pièce jointe ou fichier sur disque introuvable.
 
 ---
 

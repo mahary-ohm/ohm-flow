@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, type Dispatch, type FormEvent, type ReactElement, type SetStateAction } from "react";
-import { ArrowLeft, Check, Clock3, MessageSquareText, Pencil, Settings2, Trash2 } from "lucide-react";
+import { ArrowLeft, Check, Clock3, MessageSquareText, Paperclip, Pencil, Settings2, Trash2 } from "lucide-react";
+import { AttachmentList, AttachmentPicker } from "./ohmflow-attachments";
 import { statusTransitions, type TicketStatus } from "@ohmflow/shared";
 import { DetailValue } from "./ohmflow-admin";
 import { ConfirmDialog } from "./ohmflow-confirm-dialog";
@@ -42,6 +43,9 @@ export type TicketDetailViewProps = {
   assignTicket: () => void | Promise<void>;
   changeStatus: (status: TicketStatus) => void | Promise<void>;
   deleteTicket: () => Promise<boolean>;
+  newFiles: File[];
+  setNewFiles: (files: File[]) => void;
+  addAttachments: () => void | Promise<void>;
   dateShort: (value: string) => string;
 };
 
@@ -53,7 +57,10 @@ export function TicketDetailView(props: TicketDetailViewProps) {
     beginTicketEdit, claimTicket, goTo, busy, comment,
     setComment, addComment, agentsLoading, eligibleAgents, agentsLoadError,
     selectedAgent, setSelectedAgent, assignTicket, changeStatus, deleteTicket, dateShort,
+    newFiles, setNewFiles, addAttachments,
   } = props;
+  // Mêmes droits que l'API : agents et administrateurs, ou l'utilisateur créateur du ticket.
+  const canAttach = user.role !== "USER" || detail.creator.id === user.id;
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
 
   // Sous-catégories actives de la catégorie choisie ; celle déjà enregistrée reste proposée même désactivée.
@@ -350,6 +357,33 @@ export function TicketDetailView(props: TicketDetailViewProps) {
                     ) : (
                       <div className="ticket-description">{detail.description}</div>
                     )}
+                  </section>
+                  <section className="panel" style={{ marginTop: 15 }}>
+                    <div className="panel-head">
+                      <div>
+                        <h2 className="panel-title">
+                          Pièces jointes{detail.attachments.length ? ` (${detail.attachments.length})` : ""}
+                        </h2>
+                        <div className="panel-note">Fichiers transmis avec la demande et pendant son traitement</div>
+                      </div>
+                      <Paperclip size={16} color="#78857c" />
+                    </div>
+                    <div className="detail-meta" style={{ display: "grid", gap: 14 }}>
+                      <AttachmentList ticketId={detail.id} attachments={detail.attachments} dateShort={dateShort} />
+                      {canAttach && (
+                        <div style={{ display: "grid", gap: 10, borderTop: "1px solid #eff2ee", paddingTop: 14 }}>
+                          <AttachmentPicker files={newFiles} onChange={setNewFiles} disabled={busy} />
+                          {newFiles.length > 0 && (
+                            <div>
+                              <button className="button button-primary" disabled={busy} onClick={() => void addAttachments()}>
+                                <Paperclip />
+                                {busy ? "Envoi…" : `Joindre ${newFiles.length > 1 ? `les ${newFiles.length} fichiers` : "le fichier"}`}
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </div>
                   </section>
                   <section className="panel" style={{ marginTop: 15 }}>
                     <div className="panel-head">

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ChangeStatusSchema, CreateGrdSchema, CreateTicketCategorySchema, CreateTicketSchema, CreateTicketSubcategorySchema, TicketQuerySchema, UpdateTicketSchema } from "@ohmflow/shared";
+import { ATTACHMENT_MAX_SIZE, attachmentError, ChangeStatusSchema, CreateGrdSchema, CreateTicketCategorySchema, CreateTicketSchema, CreateTicketSubcategorySchema, TicketQuerySchema, UpdateTicketSchema } from "@ohmflow/shared";
 
 describe("validation des contrats de tickets", () => {
   it("refuse les tickets trop courts", () => {
@@ -32,6 +32,13 @@ describe("validation des contrats de tickets", () => {
     expect(CreateTicketSubcategorySchema.safeParse({ name: "Résiliation" }).success).toBe(false);
     expect(CreateTicketSubcategorySchema.safeParse({ name: "R", categoryId: "category-1" }).success).toBe(false);
     expect(CreateTicketSubcategorySchema.safeParse({ name: "Résiliation", categoryId: "category-1" }).success).toBe(true);
+  });
+  it("filtre les pièces jointes par type et par taille", () => {
+    expect(attachmentError({ name: "Rapport.PDF", size: 1000 })).toBeNull();
+    expect(attachmentError({ name: "page.html", size: 1000 })).toMatch(/non autorisé/);
+    expect(attachmentError({ name: "sans-extension", size: 1000 })).toMatch(/non autorisé/);
+    expect(attachmentError({ name: "gros.pdf", size: ATTACHMENT_MAX_SIZE + 1 })).toMatch(/dépasse/);
+    expect(attachmentError({ name: "vide.txt", size: 0 })).toMatch(/vide/);
   });
   it("valide le nom de GRD administrateur", () => {
     expect(CreateGrdSchema.safeParse({ name: "E" }).success).toBe(false);

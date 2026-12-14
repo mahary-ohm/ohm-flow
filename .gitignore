@@ -8,3 +8,6 @@ coverage/
 !.env.example
 apps/api/src/generated/prisma
 *.tsbuildinfo
+
+# Pièces jointes des tickets (UPLOAD_DIR par défaut)
+uploads/

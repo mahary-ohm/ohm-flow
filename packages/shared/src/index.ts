@@ -76,6 +76,30 @@ export const ChangeStatusSchema = z.object({
 });
 export const CommentSchema = z.object({ content: z.string().trim().min(1).max(4000) });
 
+/** Pièces jointes de ticket : règles communes à l'API et à l'interface. */
+export const ATTACHMENT_MAX_SIZE = 10 * 1024 * 1024;
+export const ATTACHMENT_MAX_FILES = 10;
+export const ATTACHMENT_EXTENSIONS = [
+  "pdf", "png", "jpg", "jpeg", "gif", "webp",
+  "doc", "docx", "xls", "xlsx", "ppt", "pptx", "odt", "ods", "odp",
+  "txt", "csv", "zip", "eml", "msg",
+] as const;
+
+export function attachmentExtension(fileName: string) {
+  const dot = fileName.lastIndexOf(".");
+  return dot === -1 ? "" : fileName.slice(dot + 1).toLowerCase();
+}
+
+/** Message d'erreur pour un fichier refusé, ou null s'il est accepté. */
+export function attachmentError(file: { name: string; size: number }): string | null {
+  if (!(ATTACHMENT_EXTENSIONS as readonly string[]).includes(attachmentExtension(file.name))) {
+    return `« ${file.name} » : type de fichier non autorisé (${ATTACHMENT_EXTENSIONS.join(", ")})`;
+  }
+  if (file.size > ATTACHMENT_MAX_SIZE) return `« ${file.name} » dépasse ${ATTACHMENT_MAX_SIZE / 1024 / 1024} Mo`;
+  if (file.size === 0) return `« ${file.name} » est vide`;
+  return null;
+}
+
 export type Role = z.infer<typeof RoleSchema>;
 export type TicketStatus = z.infer<typeof TicketStatusSchema>;
 export type CreateTicketInput = z.infer<typeof CreateTicketSchema>;

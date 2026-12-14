@@ -14,6 +14,7 @@ import { ChangeStatusSchema, CommentSchema, CreateGrdSchema, UpdateGrdSchema, Cr
 import { prisma } from "./db.js";
 import { buildTicketListWhere, notDeleted, ticketVisibilityScope } from "./ticket-scope.js";
 import { formatTicketReference, referencePeriod } from "./ticket-reference.js";
+import { attachmentSelect, registerAttachmentRoutes } from "./attachments.js";
 
 declare module "@fastify/session" {
   interface FastifySessionObject {
@@ -137,6 +138,7 @@ export async function buildServer() {
   };
 
   app.get("/health", async () => ({ status: "ok" }));
+  await registerAttachmentRoutes(app, { requireUser, canAccessTicket });
   app.post("/api/v1/auth/login", { config: { rateLimit: { max: 8, timeWindow: "15 minutes" } } }, async (request, reply) => {
     const input = z.object({ email: z.string().email(), password: z.string().min(1) }).parse(request.body);
     const user = await prisma.user.findUnique({ where: { email: input.email.toLowerCase() } });
@@ -239,7 +241,7 @@ export async function buildServer() {
   app.get("/api/v1/tickets/:id", { preHandler: requireUser }, async (request, reply) => {
     const { id } = z.object({ id: z.string() }).parse(request.params);
     if (!(await canAccessTicket(request, id))) return reply.code(404).send({ error: "Ticket introuvable" });
-    return { ticket: await prisma.ticket.findUnique({ where: { id }, include: { cell: { include: { service: true } }, category: true, subcategory: true, grd: true, creator: safeUser, assignee: safeUser, statusHistory: { orderBy: { createdAt: "asc" }, include: { actor: safeUser } }, assignmentHistory: { orderBy: { createdAt: "asc" }, include: { actor: safeUser } }, comments: { orderBy: { createdAt: "asc" }, include: { author: safeUser } } } }) };
+    return { ticket: await prisma.ticket.findUnique({ where: { id }, include: { cell: { include: { service: true } }, category: true, subcategory: true, grd: true, creator: safeUser, assignee: safeUser, statusHistory: { orderBy: { createdAt: "asc" }, include: { actor: safeUser } }, assignmentHistory: { orderBy: { createdAt: "asc" }, include: { actor: safeUser } }, comments: { orderBy: { createdAt: "asc" }, include: { author: safeUser } }, attachments: { orderBy: { createdAt: "asc" }, select: attachmentSelect } } }) };
   });
 
   app.post("/api/v1/tickets/:id/claim", { preHandler: requireRole("AGENT") }, async (request, reply) => {

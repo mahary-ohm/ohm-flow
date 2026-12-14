@@ -166,6 +166,8 @@ export default function Home() {
           createTicket={creation.createTicket}
           busy={feedback.busy}
           ticketCategories={options.categories}
+          ticketFiles={creation.files}
+          setTicketFiles={creation.setFiles}
           ticketCells={options.cells}
           ticketGrds={options.grds}
           userName={userName}
@@ -202,6 +204,9 @@ export default function Home() {
             setSelectedAgent={ticket.setSelectedAgent}
             assignTicket={ticket.assignTicket}
             deleteTicket={ticket.deleteTicket}
+            newFiles={ticket.newFiles}
+            setNewFiles={ticket.setNewFiles}
+            addAttachments={ticket.addAttachments}
             {...{ labels, Status, dateShort }}
           />
         )}

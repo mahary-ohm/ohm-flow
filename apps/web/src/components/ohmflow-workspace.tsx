@@ -7,6 +7,7 @@ import { ArrowLeft, ArrowRight, FilePlus2, MoreHorizontal, Plus, type LucideIcon
 import { CreateTicketSchema, type Role, type TicketStatus } from "@ohmflow/shared";
 import { AdminGrds, AdminServices, AdminTicketCategories, AdminUsers, DetailValue, Pagination, TicketFilters, TicketTable } from "./ohmflow-admin";
 import type { CategoryOption, Metrics, Ticket, TicketDetail, User, View } from "./ohmflow-types";
+import { AttachmentPicker } from "./ohmflow-attachments";
 
 export type WorkspaceViewsProps = {
   api: <T>(path: string, init?: RequestInit) => Promise<T>;
@@ -30,6 +31,9 @@ export type WorkspaceViewsProps = {
   createTicket: (values: z.output<typeof CreateTicketSchema>) => void | Promise<void>;
   busy: boolean;
   ticketCategories: CategoryOption[];
+  /** Fichiers à joindre au ticket en cours de création. */
+  ticketFiles: File[];
+  setTicketFiles: (files: File[]) => void;
   ticketCells: { id: string; name: string; service: { name: string } }[];
   ticketGrds: { id: string; name: string }[];
   userName: string;
@@ -45,7 +49,7 @@ export function WorkspaceViews(props: WorkspaceViewsProps) {
   const {
     api, user, view, detail, metrics, recent, tickets, total, shownTickets, page,
     search, setSearch, statusFilter, setStatusFilter, setPage, navClick,
-    openTicket, ticketForm, createTicket, busy, ticketCategories, ticketCells,
+    openTicket, ticketForm, createTicket, busy, ticketCategories, ticketFiles, setTicketFiles, ticketCells,
     ticketGrds, userName, metricCards, roleNames, initials, labels, Status, Empty,
   } = props;
 
@@ -460,6 +464,10 @@ export function WorkspaceViews(props: WorkspaceViewsProps) {
                       >
                         {userName}
                       </div>
+                    </div>
+                    <div className="field full">
+                      <label>Pièces jointes (facultatives)</label>
+                      <AttachmentPicker files={ticketFiles} onChange={setTicketFiles} disabled={busy} />
                     </div>
                   </div>
                   <div className="form-actions">

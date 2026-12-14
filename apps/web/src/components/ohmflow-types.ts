@@ -54,6 +54,16 @@ export type TicketDetail = Ticket & {
     actor: User;
   }[];
   comments: { id: string; content: string; createdAt: string; author: User }[];
+  attachments: TicketAttachment[];
+};
+
+export type TicketAttachment = {
+  id: string;
+  fileName: string;
+  mimeType: string;
+  size: number;
+  createdAt: string;
+  uploader: User;
 };
 
 export type CellOption = { id: string; name: string; service: { name: string } };

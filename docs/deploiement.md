@@ -102,6 +102,11 @@ COOKIE_SECURE=false
 | `TRUST_PROXY=loopback` | Nécessaire car Next.js relaie les appels vers l'API sur la même machine. Sans lui, la limite de tentatives de connexion est commune à tous les utilisateurs. |
 | `COOKIE_SECURE` | `false` tant que le site est servi en **HTTP** (sinon la connexion ne fonctionne pas) ; `true` une fois en **HTTPS**. |
 | `ENABLE_API_DOCS` | `true` pour exposer Swagger (`/docs`) en production. Désactivé par défaut. |
+| `UPLOAD_DIR` | Dossier des pièces jointes des tickets. Par défaut `apps/api/uploads`. Conseillé en production : un chemin absolu **hors du dossier du projet** (ex. `/var/lib/ohmflow/uploads` ou `D:\ohmflow\uploads`), pour qu'il ne soit jamais touché par une mise à jour. |
+
+### Sauvegardes
+
+Les pièces jointes sont des fichiers sur disque, **pas dans la base** : sauvegarder **à la fois** la base PostgreSQL (`pg_dump`) et le dossier `UPLOAD_DIR`. Une base restaurée sans ce dossier affiche les pièces jointes, mais leur téléchargement répond « fichier introuvable ».
 
 Seul le port **3000** (Next.js) doit être accessible aux utilisateurs : le navigateur passe par le relais `/api/v1`, l'API (port 4000) n'a pas besoin d'être exposée.
 

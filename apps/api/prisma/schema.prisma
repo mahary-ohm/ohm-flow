@@ -39,6 +39,7 @@ model User {
   statusChanges   TicketStatusHistory[]
   assignments     TicketAssignmentHistory[]
   comments        TicketComment[]
+  attachments     TicketAttachment[]
   sessions        Session[]
   createdAt       DateTime                  @default(now())
   updatedAt       DateTime                  @updatedAt
@@ -156,6 +157,7 @@ model Ticket {
   statusHistory       TicketStatusHistory[]
   assignmentHistory   TicketAssignmentHistory[]
   comments            TicketComment[]
+  attachments         TicketAttachment[]
   createdAt           DateTime                  @default(now())
   updatedAt           DateTime                  @updatedAt
 
@@ -207,6 +209,24 @@ model TicketComment {
   author    User     @relation(fields: [authorId], references: [id], onDelete: Restrict)
   content   String
   createdAt DateTime @default(now())
+
+  @@index([ticketId, createdAt])
+}
+
+/// Pièce jointe d'un ticket. Le fichier est stocké sur disque (UPLOAD_DIR) sous `storageKey`.
+model TicketAttachment {
+  id         String   @id @default(cuid())
+  ticketId   String
+  ticket     Ticket   @relation(fields: [ticketId], references: [id], onDelete: Restrict)
+  uploaderId String
+  uploader   User     @relation(fields: [uploaderId], references: [id], onDelete: Restrict)
+  /// Nom d'origine du fichier, affiché et proposé au téléchargement.
+  fileName   String
+  mimeType   String
+  size       Int
+  /// Nom du fichier sur disque (aléatoire, sans rapport avec le nom d'origine).
+  storageKey String   @unique
+  createdAt  DateTime @default(now())
 
   @@index([ticketId, createdAt])
 }

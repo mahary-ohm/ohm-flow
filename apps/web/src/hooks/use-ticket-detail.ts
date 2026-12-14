@@ -1,8 +1,9 @@
 "use client";
 
-import { useCallback, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { UpdateTicketSchema, type TicketStatus } from "@ohmflow/shared";
 import { api, errorMessage } from "../lib/api";
+import { uploadAttachments } from "../lib/attachments";
 import type { TicketDetail, TicketEditForm } from "../components/ohmflow-types";
 import type { Feedback } from "./use-feedback";
 import type { TicketOptions } from "./use-ticket-options";
@@ -33,6 +34,10 @@ export function useTicketDetail(feedback: Feedback, options: TicketOptions, refr
   const [ticketEditForm, setTicketEditForm] = useState<TicketEditForm>(emptyEditForm);
   const [comment, setComment] = useState("");
   const [selectedAgent, setSelectedAgent] = useState("");
+  // Fichiers choisis pour être joints au ticket ouvert (vidés quand on change de ticket).
+  const [newFiles, setNewFiles] = useState<File[]>([]);
+  const detailId = detail?.id;
+  useEffect(() => setNewFiles([]), [detailId]);
 
   const openTicket = useCallback(
     async (ticket: { id: string }) => {
@@ -170,6 +175,22 @@ export function useTicketDetail(feedback: Feedback, options: TicketOptions, refr
     );
   }
 
+  /** Envoie les fichiers choisis comme pièces jointes du ticket ouvert, puis le recharge. */
+  async function addAttachments() {
+    if (!detail || !newFiles.length) return;
+    const count = newFiles.length;
+    await run(
+      async () => {
+        await uploadAttachments(detail.id, newFiles);
+        setNewFiles([]);
+        await openTicket(detail);
+      },
+      "Envoi des fichiers impossible",
+      count > 1 ? `${count} pièces jointes ajoutées.` : "Pièce jointe ajoutée.",
+      { toast: true },
+    );
+  }
+
   /** Le créateur peut modifier son ticket tant qu'il n'est ni résolu ni clôturé. */
   const canEdit = (userId: string) =>
     Boolean(detail && detail.creator.id === userId && EDITABLE_STATUSES.includes(detail.status));
@@ -195,5 +216,8 @@ export function useTicketDetail(feedback: Feedback, options: TicketOptions, refr
     setSelectedAgent,
     assignTicket,
     deleteTicket,
+    newFiles,
+    setNewFiles,
+    addAttachments,
   };
 }
