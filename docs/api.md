@@ -293,6 +293,7 @@ curl -b cookies.txt "http://localhost:4000/api/v1/tickets?q=TCK-20261214&status=
 | `categoryId` | string | oui | Catégorie active |
 | `subcategoryId` | string \| null | non | Sous-catégorie active de cette catégorie ; vide = aucune |
 | `grdId` | string \| null | non | GRD actif ; vide = aucun |
+| `energyType` | `ELEC` \| `GAZ` \| null | non | Type d'énergie ; vide = non précisé |
 | `pdlPce` | string \| null | non | ≤ 50 caractères, une chaîne vide est enregistrée comme `null` |
 | `haulogyTicketNumber` | string \| null | non | ≤ 50 caractères, une chaîne vide est enregistrée comme `null` |
 | `contractReference` | string \| null | non | Référence contrat (CT), ≤ 50 caractères, une chaîne vide est enregistrée comme `null` |
@@ -325,6 +326,29 @@ curl -b cookies.txt "http://localhost:4000/api/v1/tickets?q=TCK-20261214&status=
 
 **Erreurs** : `400` si la cellule, la catégorie ou le GRD (s'il est fourni) est introuvable ou inactif, ou si la validation échoue.
 
+### `POST /api/v1/tickets/import`
+
+**Accès** : AGENT, ADMIN. Utilisé par l'écran « Import réclamations flux » (`/tickets/import`), qui lit l'onglet `RECLAMATION FLUX` du fichier `verif_adresse.xlsx` dans le navigateur (voir `packages/shared/src/reclamation-flux.ts`).
+
+- Seules les lignes dont la colonne « ELD ou non » vaut ELD / oui / non sont envoyées.
+- Toutes les colonnes renseignées d'une ligne sont concaténées dans la description, une par ligne (« Libellé : valeur »).
+- Chaque ticket a pour créateur l'utilisateur qui importe, le statut `OPEN` et aucun GRD.
+
+**Corps** (≤ 20 Mo)
+
+| Champ | Type | Obligatoire | Règles |
+|---|---|---|---|
+| `cellId` | string | oui | Cellule active, commune à tous les tickets |
+| `categoryId` | string | oui | Catégorie active |
+| `subcategoryId` | string \| null | non | Sous-catégorie active de cette catégorie |
+| `tickets` | tableau (1 à 2 000) | oui | `title`, `description`, `energyType`, `pdlPce`, `contractReference`, `customerReference` (mêmes règles qu'à la création) et `importKey` |
+
+`importKey` identifie la ligne (date d'ajout, CM, CT, PDL/PCE, description du cas). Son empreinte SHA-256 est enregistrée dans `Ticket.importKey` (unique) : une ligne déjà importée, même supprimée depuis, n'est pas recréée. Réimporter le fichier mis à jour ne crée donc que les nouvelles lignes.
+
+**Réponses** : `201` `{ "created": 1101, "duplicates": 1 }` ; `200` `{ "created": 0, "duplicates": n }` si tout était déjà importé.
+
+**Erreurs** : `400` cellule, catégorie ou sous-catégorie invalide ; `403` rôle USER ; `409` import simultané des mêmes lignes (relancer).
+
 ### `GET /api/v1/tickets/:id`
 
 **Accès** : Connecté, ticket dans le périmètre de visibilité
@@ -347,6 +371,7 @@ curl -b cookies.txt "http://localhost:4000/api/v1/tickets?q=TCK-20261214&status=
 | `categoryId` | string | Catégorie active |
 | `subcategoryId` | string \| null | Sous-catégorie de cette catégorie, ou vide / `null` pour aucune |
 | `grdId` | string \| null | GRD actif, **ou** GRD actuel du ticket même s'il a été désactivé depuis ; vide / `null` pour aucun |
+| `energyType` | `ELEC` \| `GAZ` \| null | Type d'énergie ; vide / `null` = non précisé |
 | `pdlPce` | string \| null | ≤ 50 caractères |
 | `haulogyTicketNumber` | string \| null | ≤ 50 caractères |
 | `contractReference` | string \| null | Référence contrat (CT), ≤ 50 caractères |
@@ -736,6 +761,7 @@ Les dates sont au format ISO 8601 et les identifiants sont des `cuid`.
   "status": "OPEN | IN_PROGRESS | WAITING | RESOLVED | CLOSED",
   "categoryId": "… | null",
   "grdId": "… | null",
+  "energyType": "ELEC | GAZ | null",
   "pdlPce": "… | null",
   "haulogyTicketNumber": "… | null",
   "contractReference": "… | null",

@@ -8,9 +8,10 @@ import session from "@fastify/session";
 import swagger from "@fastify/swagger";
 import swaggerUi from "@fastify/swagger-ui";
 import argon2 from "argon2";
+import { createHash } from "node:crypto";
 import { z, ZodError } from "zod";
 import { Prisma } from "@prisma/client";
-import { ChangeStatusSchema, CommentSchema, CreateGrdSchema, UpdateGrdSchema, CreateTicketCategorySchema, CreateTicketSchema, CreateTicketSubcategorySchema, UpdateTicketSubcategorySchema, TicketQuerySchema, UpdateTicketCategorySchema, UpdateTicketSchema, statusTransitions, type Role } from "@ohmflow/shared";
+import { ChangeStatusSchema, ImportTicketsSchema, CommentSchema, CreateGrdSchema, UpdateGrdSchema, CreateTicketCategorySchema, CreateTicketSchema, CreateTicketSubcategorySchema, UpdateTicketSubcategorySchema, TicketQuerySchema, UpdateTicketCategorySchema, UpdateTicketSchema, statusTransitions, type Role } from "@ohmflow/shared";
 import { prisma } from "./db.js";
 import { buildTicketListWhere, notDeleted, ticketVisibilityScope } from "./ticket-scope.js";
 import { formatTicketReference, referencePeriod } from "./ticket-reference.js";
@@ -204,6 +205,70 @@ export async function buildServer() {
     return reply.code(201).send({ ticket: created });
   });
 
+  // Import en masse (onglet RECLAMATION FLUX) : l'utilisateur qui importe devient le créateur de chaque ticket.
+  // Les lignes déjà importées (même empreinte) sont ignorées, ce qui permet de réimporter le fichier mis à jour.
+  app.post("/api/v1/tickets/import", { preHandler: requireRole("AGENT", "ADMIN"), bodyLimit: 20 * 1024 * 1024 }, async (request, reply) => {
+    const input = ImportTicketsSchema.parse(request.body);
+    const user = request.authUser!;
+    const [activeCell, activeCategory] = await Promise.all([
+      prisma.cell.findFirst({ where: { id: input.cellId, isActive: true, service: { isActive: true } } }),
+      prisma.ticketCategory.findFirst({ where: { id: input.categoryId, isActive: true } }),
+    ]);
+    if (!activeCell) return reply.code(400).send({ error: "La cellule choisie est introuvable ou inactive" });
+    if (!activeCategory) return reply.code(400).send({ error: "La catégorie choisie est introuvable ou inactive" });
+    if (input.subcategoryId && !(await prisma.ticketSubcategory.findFirst({ where: { id: input.subcategoryId, categoryId: input.categoryId, isActive: true } }))) {
+      return reply.code(400).send({ error: subcategoryError });
+    }
+
+    // Empreinte stockée = SHA-256 de la clé fournie ; doublons écartés dans le fichier puis par rapport à la base.
+    const unique = new Map<string, (typeof input.tickets)[number]>();
+    for (const ticket of input.tickets) {
+      const key = createHash("sha256").update(ticket.importKey).digest("hex");
+      if (!unique.has(key)) unique.set(key, ticket);
+    }
+    const existing = await prisma.ticket.findMany({ where: { importKey: { in: [...unique.keys()] } }, select: { importKey: true } });
+    for (const { importKey } of existing) unique.delete(importKey!);
+    const toCreate = [...unique.entries()];
+    const duplicates = input.tickets.length - toCreate.length;
+    if (!toCreate.length) return reply.code(200).send({ created: 0, duplicates });
+
+    try {
+      const created = await prisma.$transaction(async (tx) => {
+        const period = referencePeriod(new Date());
+        const count = toCreate.length;
+        // Réserve d'un coup `count` numéros consécutifs dans le compteur du jour.
+        const counter = await tx.ticketReferenceCounter.upsert({ where: { period }, create: { period, next: count }, update: { next: { increment: count } } });
+        const first = counter.next - count + 1;
+        const tickets = await tx.ticket.createManyAndReturn({
+          data: toCreate.map(([importKey, ticket], index) => ({
+            reference: formatTicketReference(period, first + index),
+            title: ticket.title,
+            description: ticket.description,
+            energyType: ticket.energyType,
+            pdlPce: ticket.pdlPce,
+            contractReference: ticket.contractReference,
+            customerReference: ticket.customerReference,
+            importKey,
+            cellId: input.cellId,
+            categoryId: input.categoryId,
+            subcategoryId: input.subcategoryId,
+            creatorId: user.id,
+          })),
+          select: { id: true },
+        });
+        await tx.ticketStatusHistory.createMany({ data: tickets.map((ticket) => ({ ticketId: ticket.id, actorId: user.id, to: "OPEN" as const })) });
+        return tickets.length;
+      }, { timeout: 60_000 });
+      return reply.code(201).send({ created, duplicates });
+    } catch (error) {
+      // Import simultané du même fichier : une empreinte vient d'être créée entre-temps.
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+        return reply.code(409).send({ error: "Une partie de ces lignes vient d'être importée par ailleurs. Relancez l'import : les doublons seront ignorés." });
+      }
+      throw error;
+    }
+  });
+
   // Tout rôle peut modifier les tickets dont il est le créateur (contrôlé ci-dessous).
   app.patch("/api/v1/tickets/:id", { preHandler: requireUser }, async (request, reply) => {
     const { id } = z.object({ id: z.string() }).parse(request.params);
@@ -233,7 +298,7 @@ export async function buildServer() {
 
     const updated = await prisma.ticket.updateMany({
       where: { id, ...notDeleted, creatorId: user.id, status: { in: ["OPEN", "IN_PROGRESS", "WAITING"] }, version: input.version },
-      data: { title: input.title, description: input.description, cellId: input.cellId, categoryId: input.categoryId, subcategoryId: input.subcategoryId, grdId: input.grdId, pdlPce: input.pdlPce, haulogyTicketNumber: input.haulogyTicketNumber, contractReference: input.contractReference, customerReference: input.customerReference, version: { increment: 1 } },
+      data: { title: input.title, description: input.description, cellId: input.cellId, categoryId: input.categoryId, subcategoryId: input.subcategoryId, grdId: input.grdId, energyType: input.energyType, pdlPce: input.pdlPce, haulogyTicketNumber: input.haulogyTicketNumber, contractReference: input.contractReference, customerReference: input.customerReference, version: { increment: 1 } },
     });
     if (!updated.count) return reply.code(409).send({ error: "Le ticket a changé d’état ou a été modifié simultanément" });
     return { ticket: await prisma.ticket.findUnique({ where: { id }, include: { cell: { include: { service: true } }, category: true, subcategory: true, grd: true, creator: safeUser, assignee: safeUser } }) };

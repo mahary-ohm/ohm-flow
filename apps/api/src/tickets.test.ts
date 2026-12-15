@@ -27,6 +27,10 @@ describe("validation des contrats de tickets", () => {
     expect(parsed.contractReference).toBe("CT-42");
     expect(parsed.customerReference).toBeNull();
     expect(CreateTicketSchema.safeParse({ ...base, contractReference: "x".repeat(51) }).success).toBe(false);
+    expect(minimal.energyType).toBeNull();
+    expect(CreateTicketSchema.parse({ ...base, energyType: "" }).energyType).toBeNull();
+    expect(CreateTicketSchema.parse({ ...base, energyType: "GAZ" }).energyType).toBe("GAZ");
+    expect(CreateTicketSchema.safeParse({ ...base, energyType: "FIOUL" }).success).toBe(false);
   });
   it("accepte une sous-catégorie facultative, vide enregistrée comme null", () => {
     const base = { title: "Demande valide", description: "Description suffisamment longue", cellId: "cell-1", categoryId: "category-1", grdId: "grd-1" };

@@ -77,10 +77,10 @@ export default function Home() {
     }
   }, [user, routeTicketId, detailId, openTicket, closeTicket]);
 
-  // Les listes de choix du formulaire de création sont chargées à l'ouverture de la vue.
+  // Les listes de choix (création et import) sont chargées à l'ouverture de la vue.
   const { load: loadOptions } = options;
   useEffect(() => {
-    if (!user || view !== "new") return;
+    if (!user || (view !== "new" && view !== "import")) return;
     loadOptions().catch((e: unknown) =>
       setError(errorMessage(e, "Chargement des cellules, catégories et GRD impossible")),
     );
@@ -170,6 +170,10 @@ export default function Home() {
           setTicketFiles={creation.setFiles}
           ticketCells={options.cells}
           ticketGrds={options.grds}
+          onTicketsImported={async () => {
+            goTo("tickets");
+            await refreshLists();
+          }}
           userName={userName}
           metricCards={buildMetricCards(user.role, dashboard.metrics)}
           {...{ roleNames, initials, labels, Status, Empty }}

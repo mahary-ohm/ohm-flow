@@ -285,6 +285,24 @@ export function TicketDetailView(props: TicketDetailViewProps) {
                             </select>
                           </div>
                           <div className="field">
+                            <label htmlFor="edit-ticket-energy">Type d’énergie (facultatif)</label>
+                            <select
+                              id="edit-ticket-energy"
+                              className="control"
+                              value={ticketEditForm.energyType}
+                              onChange={(event) =>
+                                setTicketEditForm({
+                                  ...ticketEditForm,
+                                  energyType: event.target.value as TicketEditForm["energyType"],
+                                })
+                              }
+                            >
+                              <option value="">Non précisé</option>
+                              <option value="ELEC">Électricité (ELEC)</option>
+                              <option value="GAZ">Gaz (GAZ)</option>
+                            </select>
+                          </div>
+                          <div className="field">
                             <label htmlFor="edit-ticket-grd">GRD (facultatif)</label>
                             <select
                               id="edit-ticket-grd"
@@ -523,7 +541,11 @@ export function TicketDetailView(props: TicketDetailViewProps) {
                         label="Sous-catégorie"
                         value={detail.subcategory?.name ?? "Aucune"}
                       />
-                      <DetailValue label="GRD" value={detail.grd?.name ?? "Non renseigné"} />
+                      <DetailValue
+                        label="Type d’énergie"
+                        value={detail.energyType === "ELEC" ? "Électricité (ELEC)" : detail.energyType === "GAZ" ? "Gaz (GAZ)" : "Non précisé"}
+                      />
+                      <DetailValue label="GRD"value={detail.grd?.name ?? "Non renseigné"} />
                       <DetailValue label="PDL / PCE" value={detail.pdlPce ?? "Non renseigné"} />
                       <DetailValue
                         label="N° ticket Haulogy"

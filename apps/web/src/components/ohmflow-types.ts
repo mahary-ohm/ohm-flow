@@ -27,6 +27,7 @@ export type Ticket = {
   subcategoryId: string | null;
   subcategory: { id: string; name: string } | null;
   grdId: string | null;
+  energyType: "ELEC" | "GAZ" | null;
   grd: { id: string; name: string } | null;
   pdlPce: string | null;
   haulogyTicketNumber: string | null;
@@ -89,6 +90,7 @@ export type TicketEditForm = {
   categoryId: string;
   subcategoryId: string;
   grdId: string;
+  energyType: "" | "ELEC" | "GAZ";
   pdlPce: string;
   haulogyTicketNumber: string;
   contractReference: string;
@@ -100,6 +102,7 @@ export type View =
   | "dashboard"
   | "tickets"
   | "new"
+  | "import"
   | "agents"
   | "users"
   | "services"

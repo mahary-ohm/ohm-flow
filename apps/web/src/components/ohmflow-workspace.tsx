@@ -8,6 +8,7 @@ import { CreateTicketSchema, type Role, type TicketStatus } from "@ohmflow/share
 import { AdminGrds, AdminServices, AdminTicketCategories, AdminUsers, DetailValue, Pagination, TicketFilters, TicketTable } from "./ohmflow-admin";
 import type { CategoryOption, Metrics, Ticket, TicketDetail, User, View } from "./ohmflow-types";
 import { AttachmentPicker } from "./ohmflow-attachments";
+import { ReclamationFluxImport } from "./ohmflow-import";
 
 export type WorkspaceViewsProps = {
   api: <T>(path: string, init?: RequestInit) => Promise<T>;
@@ -36,6 +37,8 @@ export type WorkspaceViewsProps = {
   setTicketFiles: (files: File[]) => void;
   ticketCells: { id: string; name: string; service: { name: string } }[];
   ticketGrds: { id: string; name: string }[];
+  /** Après un import de tickets réussi. */
+  onTicketsImported: () => void | Promise<void>;
   userName: string;
   metricCards: { label: string; value: number; note: string; icon: LucideIcon }[];
   roleNames: Record<Role, string>;
@@ -50,7 +53,7 @@ export function WorkspaceViews(props: WorkspaceViewsProps) {
     api, user, view, detail, metrics, recent, tickets, total, shownTickets, page,
     search, setSearch, statusFilter, setStatusFilter, setPage, navClick,
     openTicket, ticketForm, createTicket, busy, ticketCategories, ticketFiles, setTicketFiles, ticketCells,
-    ticketGrds, userName, metricCards, roleNames, initials, labels, Status, Empty,
+    ticketGrds, onTicketsImported, userName, metricCards, roleNames, initials, labels, Status, Empty,
   } = props;
 
   // Sous-catégories actives de la catégorie choisie dans le formulaire de création.
@@ -393,6 +396,19 @@ export function WorkspaceViews(props: WorkspaceViewsProps) {
                       )}
                     </div>
                     <div className="field">
+                      <label htmlFor="ticket-energy">Type d’énergie (facultatif)</label>
+                      <select
+                        id="ticket-energy"
+                        className="control"
+                        defaultValue=""
+                        {...ticketForm.register("energyType")}
+                      >
+                        <option value="">Non précisé</option>
+                        <option value="ELEC">Électricité (ELEC)</option>
+                        <option value="GAZ">Gaz (GAZ)</option>
+                      </select>
+                    </div>
+                    <div className="field">
                       <label htmlFor="ticket-grd">GRD (facultatif)</label>
                       <select
                         id="ticket-grd"
@@ -508,6 +524,14 @@ export function WorkspaceViews(props: WorkspaceViewsProps) {
                 </form>
               </section>
             </>
+          )}
+          {!detail && view === "import" && (
+            <ReclamationFluxImport
+              api={api}
+              cells={ticketCells}
+              categories={ticketCategories}
+              onImported={onTicketsImported}
+            />
           )}
           {!detail && view === "users" && (
             <AdminUsers api={api} roleNames={roleNames} Empty={Empty} />

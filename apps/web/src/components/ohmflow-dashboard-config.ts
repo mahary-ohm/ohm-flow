@@ -3,6 +3,7 @@ import {
   BriefcaseBusiness,
   Check,
   ClipboardList,
+  FileSpreadsheet,
   Clock3,
   LayoutDashboard,
   TicketCheck,
@@ -29,7 +30,10 @@ export function buildNavigation(role: Role, metrics: Metrics | null) {
       count: metrics?.open,
     },
     ...(role === "AGENT" || role === "ADMIN"
-      ? [{ id: "agents" as const, label: "File de traitement", icon: TicketCheck, section: "TRAITEMENT", count: metrics?.unassigned }]
+      ? [
+          { id: "agents" as const, label: "File de traitement", icon: TicketCheck, section: "TRAITEMENT", count: metrics?.unassigned },
+          { id: "import" as const, label: "Import réclamations flux", icon: FileSpreadsheet, section: "TRAITEMENT" },
+        ]
       : []),
     ...(role === "ADMIN"
       ? [
@@ -47,6 +51,7 @@ export const pageTitles: Record<View, string> = {
   dashboard: "Vue d’ensemble",
   tickets: "Tous les tickets",
   new: "Nouvelle demande",
+  import: "Import RECLAMATION FLUX",
   agents: "File de traitement",
   users: "Utilisateurs",
   services: "Services & cellules",

@@ -16,6 +16,7 @@
     "react": "^19.1.1",
     "react-dom": "^19.1.1",
     "react-hook-form": "^7.65.0",
+    "read-excel-file": "^9.3.28",
     "sonner": "^2.0.8",
     "zod": "^4.1.12"
   },

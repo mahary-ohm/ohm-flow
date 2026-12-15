@@ -22,6 +22,9 @@ const optionalReference = z.string().trim().max(50).nullish().transform((value) 
 const optionalSubcategory = z.string().nullish().transform((value) => value || null);
 /** GRD facultatif : une valeur vide (aucun choix) est enregistrée comme null. */
 const optionalGrd = z.string().nullish().transform((value) => value || null);
+export const EnergyTypeSchema = z.enum(["ELEC", "GAZ"]);
+/** Type d'énergie facultatif : une valeur vide (aucun choix) est enregistrée comme null. */
+const optionalEnergyType = z.union([EnergyTypeSchema, z.literal("")]).nullish().transform((value) => value || null);
 export const CreateTicketSchema = z.object({
   title: z.string().trim().min(3).max(160),
   description: z.string().trim().min(10).max(10000),
@@ -29,6 +32,7 @@ export const CreateTicketSchema = z.object({
   categoryId: z.string().min(1),
   subcategoryId: optionalSubcategory,
   grdId: optionalGrd,
+  energyType: optionalEnergyType,
   pdlPce: optionalReference,
   haulogyTicketNumber: optionalReference,
   contractReference: optionalReference,
@@ -45,6 +49,7 @@ export const UpdateTicketSchema = z.object({
   categoryId: z.string().min(1),
   subcategoryId: optionalSubcategory,
   grdId: optionalGrd,
+  energyType: optionalEnergyType,
   pdlPce: optionalReference,
   haulogyTicketNumber: optionalReference,
   contractReference: optionalReference,
@@ -109,3 +114,27 @@ export function attachmentError(file: { name: string; size: number }): string | 
 export type Role = z.infer<typeof RoleSchema>;
 export type TicketStatus = z.infer<typeof TicketStatusSchema>;
 export type CreateTicketInput = z.infer<typeof CreateTicketSchema>;
+
+export * from "./reclamation-flux";
+import { IMPORT_MAX_TICKETS } from "./reclamation-flux";
+
+/** Import en masse de tickets (onglet RECLAMATION FLUX) : cellule et catégorie communes à tous les tickets. */
+export const ImportTicketsSchema = z.object({
+  cellId: z.string().min(1),
+  categoryId: z.string().min(1),
+  subcategoryId: optionalSubcategory,
+  tickets: z
+    .array(
+      z.object({
+        title: z.string().trim().min(3).max(160),
+        description: z.string().trim().min(10).max(10000),
+        energyType: optionalEnergyType,
+        pdlPce: optionalReference,
+        contractReference: optionalReference,
+        customerReference: optionalReference,
+        importKey: z.string().min(1).max(20000),
+      }),
+    )
+    .min(1, "Aucun ticket à importer")
+    .max(IMPORT_MAX_TICKETS, `Au plus ${IMPORT_MAX_TICKETS} tickets par import`),
+});

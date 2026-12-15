@@ -6,6 +6,7 @@ const viewPaths: Record<View, string> = {
   dashboard: "/",
   tickets: "/tickets",
   new: "/tickets/nouveau",
+  import: "/tickets/import",
   agents: "/file-de-traitement",
   users: "/admin/utilisateurs",
   services: "/admin/services",
@@ -17,6 +18,7 @@ const viewPaths: Record<View, string> = {
 /** Écrans réservés à certains rôles (les autres sont ouverts à tous les utilisateurs connectés). */
 const viewRoles: Partial<Record<View, Role[]>> = {
   agents: ["AGENT", "ADMIN"],
+  import: ["AGENT", "ADMIN"],
   users: ["ADMIN"],
   services: ["ADMIN"],
   categories: ["ADMIN"],

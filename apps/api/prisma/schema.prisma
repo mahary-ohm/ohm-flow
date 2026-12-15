@@ -21,6 +21,11 @@ enum TicketStatus {
   CLOSED
 }
 
+enum EnergyType {
+  ELEC
+  GAZ
+}
+
 model User {
   id              String                    @id @default(cuid())
   firstName       String
@@ -142,10 +147,14 @@ model Ticket {
   grd                 Grd?                      @relation(fields: [grdId], references: [id], onDelete: Restrict)
   pdlPce              String?
   haulogyTicketNumber String?
+  /// Type d'énergie (électricité ou gaz), facultatif.
+  energyType          EnergyType?
   /// Référence contrat (CT), facultative.
   contractReference   String?
   /// Référence client (CM), facultative.
   customerReference   String?
+  /// Empreinte de la ligne de tableur importée : empêche de créer deux fois le même ticket.
+  importKey           String?                   @unique
   cellId              String
   cell                Cell                      @relation(fields: [cellId], references: [id], onDelete: Restrict)
   creatorId           String
