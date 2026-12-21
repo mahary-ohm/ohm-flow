@@ -268,10 +268,14 @@ Détruit la session et efface le cookie.
 | `q` | string (≤ 120) | | Recherche insensible à la casse dans `reference`, `title`, `pdlPce`, `haulogyTicketNumber`, `contractReference` et `customerReference`. |
 | `status` | `OPEN` \| `IN_PROGRESS` \| `WAITING` \| `RESOLVED` \| `CLOSED` | | Filtre par statut. |
 | `available` | `true` \| `false` | | Avec `true` : seulement les tickets non affectés ou affectés à l'utilisateur courant. |
+| `from` | `AAAA-MM-JJ` | | Tickets créés à partir de ce jour (inclus, heure locale du serveur). |
+| `to` | `AAAA-MM-JJ` | | Tickets créés jusqu'à ce jour (inclus). `400` si `to` précède `from`. |
+| `sort` | `reference` \| `createdAt` \| `updatedAt` | `reference` | Champ de tri. Pour les dates, la référence départage les égalités. |
+| `order` | `asc` \| `desc` | `desc` | Sens du tri. |
 | `page` | entier ≥ 1 | `1` | |
 | `pageSize` | entier de 1 à 100 | `20` | |
 
-Les tickets sont triés par `updatedAt` décroissant.
+Par défaut, les tickets sont triés par `reference` décroissante (les plus récents d'abord).
 
 **Réponse 200** : liste paginée de [`TicketListItem`](#ticketlistitem).
 
@@ -416,6 +420,7 @@ Prend en charge un ticket de façon atomique : `assigneeId` devient l'agent cour
   - soit avoir le rôle `AGENT` et être autorisée sur la cellule du ticket.
 - Si quelqu'un est affecté à un ticket `OPEN`, le statut passe à `IN_PROGRESS` (historisé avec le commentaire « Affectation par un administrateur »).
 - L'affectation est historisée (`fromId` → `toId`).
+- Un e-mail est envoyé à la personne affectée (référence, objet, cellule, catégorie, lien vers le ticket), sauf si elle s'affecte elle-même ou l'était déjà. L'envoi a lieu après la réponse : un échec est journalisé (« Échec de l'envoi de l'e-mail d'affectation ») sans annuler l'affectation. Sans `SMTP_SERVER`, aucun e-mail n'est envoyé. La prise en charge par un agent (`/claim`) n'envoie pas d'e-mail.
 
 **Réponse 200** : `{ "ticket": Ticket + assignee }`
 

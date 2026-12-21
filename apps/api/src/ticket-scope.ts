@@ -13,16 +13,29 @@ export function ticketVisibilityScope(user: ScopeUser): Prisma.TicketWhereInput 
   return { ...notDeleted, OR: [{ cell: { agents: { some: { agentId: user.id } } } }, { assigneeId: user.id }, { creatorId: user.id }] };
 }
 
+/** Minuit (heure locale du serveur) du jour AAAA-MM-JJ. */
+function startOfDay(day: string) {
+  const [year, month, date] = day.split("-").map(Number);
+  return new Date(year, month - 1, date);
+}
+
 /**
  * Filtre de liste. Chaque critère est combiné dans un AND explicite afin qu'aucun
  * filtre (recherche, disponibilité) ne puisse écraser le périmètre de visibilité.
  */
 export function buildTicketListWhere(
   user: ScopeUser,
-  query: { q?: string; status?: TicketStatus; available?: boolean },
+  query: { q?: string; status?: TicketStatus; available?: boolean; from?: string; to?: string },
 ): Prisma.TicketWhereInput {
   const conditions: Prisma.TicketWhereInput[] = [ticketVisibilityScope(user)];
   if (query.status) conditions.push({ status: query.status });
+  // Intervalle de création, bornes incluses ; les jours sont ceux du fuseau du serveur.
+  if (query.from) conditions.push({ createdAt: { gte: startOfDay(query.from) } });
+  if (query.to) {
+    const end = startOfDay(query.to);
+    end.setDate(end.getDate() + 1);
+    conditions.push({ createdAt: { lt: end } });
+  }
   if (query.q) {
     conditions.push({
       OR: [

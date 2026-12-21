@@ -67,6 +67,14 @@ describe("validation des contrats de tickets", () => {
   it("applique la pagination par defaut et la borne maximale", () => {
     expect(TicketQuerySchema.parse({}).pageSize).toBe(20);
     expect(TicketQuerySchema.safeParse({ pageSize: 101 }).success).toBe(false);
+    expect(TicketQuerySchema.parse({})).toMatchObject({ sort: "reference", order: "desc" });
+    expect(TicketQuerySchema.parse({ sort: "createdAt", order: "asc" })).toMatchObject({ sort: "createdAt", order: "asc" });
+    expect(TicketQuerySchema.safeParse({ sort: "title" }).success).toBe(false);
+    expect(TicketQuerySchema.safeParse({ order: "up" }).success).toBe(false);
+    expect(TicketQuerySchema.safeParse({ from: "2026-12-01", to: "2026-12-01" }).success).toBe(true);
+    expect(TicketQuerySchema.safeParse({ from: "2026-12-02", to: "2026-12-01" }).success).toBe(false);
+    expect(TicketQuerySchema.safeParse({ from: "01/12/2026" }).success).toBe(false);
+    expect(TicketQuerySchema.safeParse({ to: "2026-13-45" }).success).toBe(false);
   });
   it("exige une version pour eviter les mises a jour concurrentes silencieuses", () => {
     expect(ChangeStatusSchema.safeParse({ status: "RESOLVED" }).success).toBe(false);

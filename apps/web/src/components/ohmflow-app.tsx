@@ -163,6 +163,10 @@ export function OhmFlowApp() {
           setSearch={list.changeSearch}
           statusFilter={list.statusFilter}
           setStatusFilter={list.changeStatusFilter}
+          dateRange={list.dateRange}
+          setDateRange={list.changeDateRange}
+          sorting={list.sorting}
+          setSorting={list.changeSorting}
           navClick={navClick}
           openTicket={openTicketLink}
           ticketForm={creation.ticketForm}

@@ -1,7 +1,14 @@
-import { ArrowLeft, ArrowRight, BriefcaseBusiness, Filter, Search } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ArrowUpDown, BriefcaseBusiness, Filter, Search } from "lucide-react";
 import { type ReactElement, type ReactNode } from "react";
-import { type TicketStatus } from "@ohmflow/shared";
+import { type TicketSort, type TicketStatus } from "@ohmflow/shared";
 import type { Ticket, User } from "./ohmflow-types";
+import { DEFAULT_SORTING, type DateRange, type TicketSorting } from "../hooks/use-ticket-list";
+
+const sortLabels: Record<TicketSort, string> = {
+  reference: "Référence",
+  createdAt: "Date de création",
+  updatedAt: "Date de mise à jour",
+};
 export type { Ticket, User };
 
 const shortDate = new Intl.DateTimeFormat("fr-FR", { day: "2-digit", month: "short", year: "numeric" });
@@ -33,13 +40,39 @@ export function TicketTable({
   labels,
   Status,
   Empty,
+  sorting,
+  onSort,
 }: {
   tickets: Ticket[];
   onOpen: (ticket: Ticket) => void;
   labels: Record<TicketStatus, string>;
   Status: ({ status }: { status: TicketStatus }) => ReactElement;
   Empty: ({ title, text }: { title: string; text?: string }) => ReactElement;
+  /** Tri courant : sans lui (ex. tableau de bord), les en-têtes ne sont pas cliquables. */
+  sorting?: TicketSorting;
+  onSort?: (value: TicketSorting) => void;
 }) {
+  /** En-tête de colonne triable : un clic sur la colonne active inverse le sens, sinon trie en décroissant. */
+  const sortHeader = (field: TicketSort, label: string) => {
+    if (!sorting || !onSort) return <th>{label}</th>;
+    const active = sorting.sort === field;
+    const ascending = active && sorting.order === "asc";
+    const Icon = !active ? ArrowUpDown : ascending ? ArrowUp : ArrowDown;
+    return (
+      <th aria-sort={active ? (ascending ? "ascending" : "descending") : "none"}>
+        <button
+          type="button"
+          className={`sort-header${active ? " active" : ""}`}
+          title={`Trier par ${sortLabels[field].toLowerCase()}`}
+          onClick={() => onSort({ sort: field, order: active && !ascending ? "asc" : "desc" })}
+        >
+          {label}
+          <Icon size={12} />
+        </button>
+      </th>
+    );
+  };
+
   if (!tickets.length) {
     return (
       <Empty
@@ -54,14 +87,15 @@ export function TicketTable({
       <table className="table">
         <thead>
           <tr>
-            <th>Référence</th>
+            {sortHeader("reference", "Référence")}
             <th>Demande</th>
             <th>Catégorie</th>
             <th>Cellule</th>
             <th>Demandeur</th>
             <th>Responsable</th>
             <th>Statut</th>
-            <th>Mis à jour</th>
+            {sortHeader("createdAt", "Créé le")}
+            {sortHeader("updatedAt", "Mis à jour")}
             <th>Résolu le</th>
             <th />
           </tr>
@@ -101,6 +135,7 @@ export function TicketTable({
               <td>
                 <Status status={ticket.status} />
               </td>
+              <td>{shortDate.format(new Date(ticket.createdAt))}</td>
               <td>{shortDate.format(new Date(ticket.updatedAt))}</td>
               <td className={ticket.resolvedAt ? undefined : "muted"}>
                 {ticket.resolvedAt ? shortDate.format(new Date(ticket.resolvedAt)) : "—"}
@@ -128,14 +163,23 @@ export function TicketFilters({
   setSearch,
   status,
   setStatus,
+  dateRange,
+  setDateRange,
+  setSorting,
   labels,
 }: {
   search: string;
   setSearch: (value: string) => void;
   status: string;
   setStatus: (value: string) => void;
+  /** Intervalle de création (AAAA-MM-JJ, bornes incluses). */
+  dateRange: DateRange;
+  setDateRange: (value: DateRange) => void;
+  /** Utilisé par « Réinitialiser » pour revenir au tri par défaut (le tri se choisit dans les en-têtes du tableau). */
+  setSorting: (value: TicketSorting) => void;
   labels: Record<TicketStatus, string>;
 }) {
+  const rangeInverted = Boolean(dateRange.from && dateRange.to && dateRange.from > dateRange.to);
   return (
     <div className="panel" style={{ marginBottom: 13 }}>
       <div className="filter-bar">
@@ -161,11 +205,34 @@ export function TicketFilters({
             </option>
           ))}
         </select>
+        <div className="date-range" role="group" aria-label="Date de création">
+          <label htmlFor="filter-from">Du</label>
+          <input
+            id="filter-from"
+            type="date"
+            className="control"
+            value={dateRange.from}
+            max={dateRange.to || undefined}
+            onChange={(e) => setDateRange({ ...dateRange, from: e.target.value })}
+          />
+          <label htmlFor="filter-to">au</label>
+          <input
+            id="filter-to"
+            type="date"
+            className="control"
+            value={dateRange.to}
+            min={dateRange.from || undefined}
+            onChange={(e) => setDateRange({ ...dateRange, to: e.target.value })}
+          />
+        </div>
+        {rangeInverted && <span className="field-error">La date de début doit précéder la date de fin.</span>}
         <button
           className="button button-secondary"
           onClick={() => {
             setSearch("");
             setStatus("");
+            setDateRange({ from: "", to: "" });
+            setSorting(DEFAULT_SORTING);
           }}
         >
           <Filter />

@@ -102,6 +102,8 @@ COOKIE_SECURE=false
 | `TRUST_PROXY=loopback` | Nécessaire car Next.js relaie les appels vers l'API sur la même machine. Sans lui, la limite de tentatives de connexion est commune à tous les utilisateurs. |
 | `COOKIE_SECURE` | `false` tant que le site est servi en **HTTP** (sinon la connexion ne fonctionne pas) ; `true` une fois en **HTTPS**. |
 | `ENABLE_API_DOCS` | `true` pour exposer Swagger (`/docs`) en production. Désactivé par défaut. |
+| `SMTP_SERVER`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` | Envoi des e-mails d'affectation de ticket (ex. Brevo : `smtp-relay.brevo.com`, port `587`). Sans `SMTP_SERVER`, aucun e-mail n'est envoyé. L'adresse `SMTP_FROM` doit être un expéditeur validé chez le fournisseur. |
+| `APP_URL` | Adresse de l'interface web utilisée dans les liens des e-mails (ex. `https://ohmflow.ohm-energie.com`). Par défaut : première valeur de `WEB_ORIGIN`. |
 | `UPLOAD_DIR` | Dossier des pièces jointes des tickets. Par défaut `apps/api/uploads`. Conseillé en production : un chemin absolu **hors du dossier du projet** (ex. `/var/lib/ohmflow/uploads` ou `D:\ohmflow\uploads`), pour qu'il ne soit jamais touché par une mise à jour. |
 
 ### Sauvegardes

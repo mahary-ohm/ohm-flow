@@ -43,3 +43,18 @@ describe("transitions de statut", () => {
     for (const [from, targets] of Object.entries(statusTransitions)) expect(targets).not.toContain(from);
   });
 });
+
+describe("filtre par intervalle de dates de création", () => {
+  it("inclut le jour de début et le jour de fin entiers", () => {
+    const conditions = buildTicketListWhere(admin, { from: "2026-12-01", to: "2026-12-15" }).AND as unknown[];
+    expect(conditions).toContainEqual({ createdAt: { gte: new Date(2026, 11, 1) } });
+    expect(conditions).toContainEqual({ createdAt: { lt: new Date(2026, 11, 16) } });
+  });
+
+  it("accepte une seule borne et passe correctement au mois suivant", () => {
+    const conditions = buildTicketListWhere(user, { to: "2026-12-31" }).AND as unknown[];
+    expect(conditions).toContainEqual({ createdAt: { lt: new Date(2027, 0, 1) } });
+    expect(conditions).not.toContainEqual(expect.objectContaining({ createdAt: expect.objectContaining({ gte: expect.anything() }) }));
+    expect(conditions[0]).toEqual(ticketVisibilityScope(user));
+  });
+});

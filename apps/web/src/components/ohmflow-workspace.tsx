@@ -9,6 +9,7 @@ import { AdminGrds, AdminServices, AdminTicketCategories, AdminUsers, DetailValu
 import type { CategoryOption, Metrics, Ticket, TicketDetail, User, View } from "./ohmflow-types";
 import { AttachmentPicker } from "./ohmflow-attachments";
 import { ReclamationFluxImport } from "./ohmflow-import";
+import type { DateRange, TicketSorting } from "../hooks/use-ticket-list";
 
 export type WorkspaceViewsProps = {
   api: <T>(path: string, init?: RequestInit) => Promise<T>;
@@ -25,6 +26,10 @@ export type WorkspaceViewsProps = {
   setSearch: (value: string) => void;
   statusFilter: string;
   setStatusFilter: (value: string) => void;
+  dateRange: DateRange;
+  setDateRange: (value: DateRange) => void;
+  sorting: TicketSorting;
+  setSorting: (value: TicketSorting) => void;
   setPage: (page: number) => void;
   navClick: (view: View) => void;
   openTicket: (ticket: Ticket) => void | Promise<void>;
@@ -51,7 +56,7 @@ export type WorkspaceViewsProps = {
 export function WorkspaceViews(props: WorkspaceViewsProps) {
   const {
     api, user, view, detail, metrics, recent, tickets, total, shownTickets, page,
-    search, setSearch, statusFilter, setStatusFilter, setPage, navClick,
+    search, setSearch, statusFilter, setStatusFilter, dateRange, setDateRange, sorting, setSorting, setPage, navClick,
     openTicket, ticketForm, createTicket, busy, ticketCategories, ticketFiles, setTicketFiles, ticketCells,
     ticketGrds, onTicketsImported, userName, metricCards, roleNames, initials, labels, Status, Empty,
   } = props;
@@ -218,6 +223,9 @@ export function WorkspaceViews(props: WorkspaceViewsProps) {
                 setSearch={setSearch}
                 status={statusFilter}
                 setStatus={setStatusFilter}
+                dateRange={dateRange}
+                setDateRange={setDateRange}
+                setSorting={setSorting}
                 labels={labels}
               />
               <div className="panel list-panel">
@@ -227,6 +235,8 @@ export function WorkspaceViews(props: WorkspaceViewsProps) {
                   labels={labels}
                   Status={Status}
                   Empty={Empty}
+                  sorting={sorting}
+                  onSort={setSorting}
                 />
                 <Pagination page={page} total={total} onPage={setPage} />
               </div>
@@ -248,6 +258,9 @@ export function WorkspaceViews(props: WorkspaceViewsProps) {
                 setSearch={setSearch}
                 status={statusFilter}
                 setStatus={setStatusFilter}
+                dateRange={dateRange}
+                setDateRange={setDateRange}
+                setSorting={setSorting}
                 labels={labels}
               />
               <div className="panel list-panel">
@@ -257,6 +270,8 @@ export function WorkspaceViews(props: WorkspaceViewsProps) {
                   labels={labels}
                   Status={Status}
                   Empty={Empty}
+                  sorting={sorting}
+                  onSort={setSorting}
                 />
                 <Pagination page={page} total={total} onPage={setPage} />
               </div>

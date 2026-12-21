@@ -16,6 +16,7 @@ import { prisma } from "./db.js";
 import { buildTicketListWhere, notDeleted, ticketVisibilityScope } from "./ticket-scope.js";
 import { formatTicketReference, referencePeriod } from "./ticket-reference.js";
 import { attachmentSelect, registerAttachmentRoutes } from "./attachments.js";
+import { mailEnabled, sendMail, ticketAssignedMail } from "./mailer.js";
 
 declare module "@fastify/session" {
   interface FastifySessionObject {
@@ -178,7 +179,8 @@ export async function buildServer() {
     const user = request.authUser!;
     const where = buildTicketListWhere(user, query);
     const [items, total] = await Promise.all([
-      prisma.ticket.findMany({ where, orderBy: { updatedAt: "desc" }, skip: (query.page - 1) * query.pageSize, take: query.pageSize, include: { cell: { include: { service: true } }, category: true, subcategory: true, grd: true, creator: safeUser, assignee: safeUser } }),
+      // La référence (unique) départage les dates égales pour une pagination stable.
+      prisma.ticket.findMany({ where, orderBy: query.sort === "reference" ? [{ reference: query.order }] : [{ [query.sort]: query.order }, { reference: query.order }], skip: (query.page - 1) * query.pageSize, take: query.pageSize, include: { cell: { include: { service: true } }, category: true, subcategory: true, grd: true, creator: safeUser, assignee: safeUser } }),
       prisma.ticket.count({ where }),
     ]);
     return { items, total, page: query.page, pageSize: query.pageSize };
@@ -345,9 +347,21 @@ export async function buildServer() {
       if (!changed.count) return { error: "Le ticket a ete modifie simultanement", status: 409 } as const;
       await tx.ticketAssignmentHistory.create({ data: { ticketId: id, actorId: actor.id, fromId: ticket.assigneeId, toId: input.agentId } });
       if (input.agentId && ticket.status === "OPEN") await tx.ticketStatusHistory.create({ data: { ticketId: id, actorId: actor.id, from: ticket.status, to: "IN_PROGRESS", comment: "Affectation par un administrateur" } });
-      return { ticket: await tx.ticket.findUnique({ where: { id }, include: { assignee: safeUser } }) } as const;
+      return { ticket: await tx.ticket.findUnique({ where: { id }, include: { assignee: safeUser, cell: true, category: true } }), previousAssigneeId: ticket.assigneeId } as const;
     });
     if ("error" in result) return reply.code(result.status ?? 500).send({ error: result.error });
+    // E-mail à la personne qui reçoit le ticket (sauf si on se l'affecte soi-même ou si elle l'avait déjà).
+    const assigned = result.ticket;
+    if (assigned?.assignee && assigned.assignee.id !== result.previousAssigneeId && assigned.assignee.id !== actor.id && mailEnabled()) {
+      const mail = ticketAssignedMail({
+        to: assigned.assignee,
+        actor,
+        ticket: { id: assigned.id, reference: assigned.reference, title: assigned.title, cellName: assigned.cell.name, categoryName: assigned.category?.name ?? null },
+      });
+      sendMail(mail)
+        .then(() => request.log.info({ ticketId: assigned.id, to: mail.to }, "E-mail d'affectation envoyé"))
+        .catch((error: unknown) => request.log.error({ err: error, ticketId: assigned.id, to: mail.to }, "Échec de l'envoi de l'e-mail d'affectation"));
+    }
     return { ticket: result.ticket };
   });
 

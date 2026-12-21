@@ -9,13 +9,35 @@ export const statusTransitions: Record<z.infer<typeof TicketStatusSchema>, z.inf
   RESOLVED: ["CLOSED", "IN_PROGRESS"],
   CLOSED: ["IN_PROGRESS"],
 };
-export const TicketQuerySchema = z.object({
-  q: z.string().trim().max(120).optional(),
-  status: TicketStatusSchema.optional(),
-  available: z.enum(["true", "false"]).transform((value) => value === "true").optional(),
-  page: z.coerce.number().int().min(1).default(1),
-  pageSize: z.coerce.number().int().min(1).max(100).default(20),
-});
+/** Date du jour au format AAAA-MM-JJ (champ <input type="date">). */
+const isoDay = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Date attendue au format AAAA-MM-JJ")
+  .refine((value) => !Number.isNaN(Date.parse(`${value}T00:00:00Z`)), "Date invalide");
+export const TicketSortSchema = z.enum(["reference", "createdAt", "updatedAt"]);
+export type TicketSort = z.infer<typeof TicketSortSchema>;
+export const SortOrderSchema = z.enum(["asc", "desc"]);
+export type SortOrder = z.infer<typeof SortOrderSchema>;
+export const TicketQuerySchema = z
+  .object({
+    q: z.string().trim().max(120).optional(),
+    status: TicketStatusSchema.optional(),
+    available: z.enum(["true", "false"]).transform((value) => value === "true").optional(),
+    /** Tickets créés à partir de ce jour (inclus). */
+    from: isoDay.optional(),
+    /** Tickets créés jusqu'à ce jour (inclus). */
+    to: isoDay.optional(),
+    /** Champ de tri de la liste (référence par défaut). */
+    sort: TicketSortSchema.default("reference"),
+    /** Sens du tri (décroissant par défaut : les plus récents d'abord). */
+    order: SortOrderSchema.default("desc"),
+    page: z.coerce.number().int().min(1).default(1),
+    pageSize: z.coerce.number().int().min(1).max(100).default(20),
+  })
+  .refine((query) => !query.from || !query.to || query.from <= query.to, {
+    message: "La date de début doit précéder la date de fin",
+    path: ["to"],
+  });
 /** Texte facultatif : une valeur vide est enregistrée comme null. */
 const optionalReference = z.string().trim().max(50).nullish().transform((value) => value || null);
 /** Sous-catégorie facultative : une valeur vide (aucun choix) est enregistrée comme null. */
